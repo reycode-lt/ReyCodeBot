@@ -5,6 +5,7 @@ const warung = require("../../lib/warung")
 
 const DB_FILE = path.join(__dirname, "..", "..", "database", "editam.json")
 const commands = ["editam"]
+const activeRenders = new Set()
 for (let i = 1; i <= 30; i++) commands.push("set" + i)
 
 function readDb() {
@@ -161,6 +162,19 @@ async function fetchVideo(m, session, mode) {
 }
 
 async function renderAndSend(sock, m, session, mode) {
+    const key = senderKey(m)
+    if (activeRenders.has(key)) {
+        return m.reply("⏳ Render kamu masih jalan, tunggu sampai selesai ya. Cek pakai *editam status*.")
+    }
+    activeRenders.add(key)
+    try {
+        return await renderAndSendInner(sock, m, session, mode)
+    } finally {
+        activeRenders.delete(key)
+    }
+}
+
+async function renderAndSendInner(sock, m, session, mode) {
     const label = mode === "hd" ? "HD" : "preview"
     await warung.post("/api/bot/editam/" + session.id + "/render", { wa: warung.waNumber(m), mode })
     const reporter = createProgressReporter(sock, m, label)
@@ -198,7 +212,6 @@ module.exports = {
     name: "editam",
     command: commands,
     category: "tools",
-    premiumOnly: true,
     async run(sock, m, { text, command }) {
         if (m.isGroup) {
             return m.reply("Edit AM di chat pribadi bot ya 🙏")
@@ -207,6 +220,7 @@ module.exports = {
         const arg = String(text || "").trim()
         try {
             if (cmd.startsWith("set")) {
+                if (activeRenders.has(senderKey(m))) return m.reply("⏳ Render kamu masih jalan, tunggu sampai selesai ya. Cek pakai *editam status*.")
                 const slot = Number(cmd.slice(3))
                 const session = getSession(m)
                 if (!session) return m.reply("Belum ada sesi Edit AM. Kirim dulu: *editam linkpreset*")
@@ -264,6 +278,7 @@ module.exports = {
                 if (session.filled.length < session.count) return m.reply("Foto belum lengkap (" + session.filled.length + "/" + session.count + "), kirim sisanya dulu ya.")
                 return renderAndSend(sock, m, session, sub === "hd" ? "hd" : "preview")
             }
+            if (activeRenders.has(senderKey(m))) return m.reply("⏳ Render kamu masih jalan, tunggu sampai selesai ya. Cek pakai *editam status*.")
             const url = arg.match(/https?:\/\/\S+/)?.[0] || arg
             await m.react("⏳")
             const r = await warung.post("/api/bot/editam/load", { wa: warung.waNumber(m), url })
@@ -278,6 +293,7 @@ module.exports = {
         }
     }
 }
+
 
 
 
