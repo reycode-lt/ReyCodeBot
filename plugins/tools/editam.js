@@ -252,6 +252,17 @@ module.exports = {
                 if (!session) return m.reply("Belum ada sesi Edit AM. Kirim: *editam linkpreset*")
                 const r = await warung.get("/api/bot/editam/" + session.id, { wa: warung.waNumber(m) })
                 const d = r.data
+                if (d.status === "done") {
+                    const mode = d.mode === "hd" ? "hd" : "preview"
+                    const video = await fetchVideo(m, session, mode)
+                    const caption = "✅ Edit AM " + mode + " jadi!\n" + (d.title || session.title || "Preset AM")
+                    if (mode === "hd" || video.length > 60 * 1024 * 1024) {
+                        await sock.sendMessage(m.chat, { document: video, mimetype: "video/mp4", fileName: "editam-" + mode + ".mp4", caption }, { quoted: m.raw })
+                    } else {
+                        await sock.sendMessage(m.chat, { video, mimetype: "video/mp4", caption }, { quoted: m.raw })
+                    }
+                    return
+                }
                 return m.reply("🎬 *" + (d.title || session.title || "Preset AM") + "*\nFoto: " + d.filled + "/" + d.slots + "\nStatus: " + d.status + (d.queuePosition ? " (antrean " + d.queuePosition + ")" : "") + (d.progress ? "\nProgress: " + d.progress + "%" : "") + (d.error ? "\nError: " + d.error : ""))
             }
             if (sub === "render" || sub === "jadi" || sub === "hd") {
