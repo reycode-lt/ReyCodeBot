@@ -165,7 +165,7 @@ async function renderAndSend(sock, m, session, mode) {
     await warung.post("/api/bot/editam/" + session.id + "/render", { wa: warung.waNumber(m), mode })
     const reporter = createProgressReporter(sock, m, label)
     await reporter.start()
-    const deadline = Date.now() + 30 * 60 * 1000
+    const deadline = Date.now() + 60 * 60 * 1000
     while (Date.now() < deadline) {
         await new Promise((resolve) => setTimeout(resolve, 5000))
         let data
@@ -179,12 +179,9 @@ async function renderAndSend(sock, m, session, mode) {
             await reporter.finish("🎬 Render " + label + "…\n" + progressBar(100) + " 100%\n✅ Render selesai, videonya dikirim ya…")
             const video = await fetchVideo(m, session, mode)
             const caption = "✅ Edit AM " + label + " jadi!\n" + (session.title || "Preset AM") +
-                (mode === "preview" ? "\n\nMau kualitas HD? Kirim *editam hd*" : "\n\nDikirim sebagai dokumen biar nggak ke-compress WhatsApp, kualitas aslinya tetap jernih 🤍")
-            if (mode === "hd" || video.length > 60 * 1024 * 1024) {
-                await sock.sendMessage(m.chat, { document: video, mimetype: "video/mp4", fileName: "editam-" + mode + ".mp4", caption }, { quoted: m.raw })
-            } else {
-                await sock.sendMessage(m.chat, { video, mimetype: "video/mp4", caption }, { quoted: m.raw })
-            }
+                "\n\nDikirim sebagai dokumen biar nggak ke-compress WhatsApp, kualitas aslinya tetap jernih 🤍" +
+                (mode === "preview" ? "\nMau kualitas HD? Kirim *editam hd*" : "")
+            await sock.sendMessage(m.chat, { document: video, mimetype: "video/mp4", fileName: "editam-" + mode + ".mp4", caption }, { quoted: m.raw })
             return
         }
         if (data.status === "error" || data.status === "failed") {
@@ -256,11 +253,7 @@ module.exports = {
                     const mode = d.mode === "hd" ? "hd" : "preview"
                     const video = await fetchVideo(m, session, mode)
                     const caption = "✅ Edit AM " + mode + " jadi!\n" + (d.title || session.title || "Preset AM")
-                    if (mode === "hd" || video.length > 60 * 1024 * 1024) {
-                        await sock.sendMessage(m.chat, { document: video, mimetype: "video/mp4", fileName: "editam-" + mode + ".mp4", caption }, { quoted: m.raw })
-                    } else {
-                        await sock.sendMessage(m.chat, { video, mimetype: "video/mp4", caption }, { quoted: m.raw })
-                    }
+                    await sock.sendMessage(m.chat, { document: video, mimetype: "video/mp4", fileName: "editam-" + mode + ".mp4", caption }, { quoted: m.raw })
                     return
                 }
                 return m.reply("🎬 *" + (d.title || session.title || "Preset AM") + "*\nFoto: " + d.filled + "/" + d.slots + "\nStatus: " + d.status + (d.queuePosition ? " (antrean " + d.queuePosition + ")" : "") + (d.progress ? "\nProgress: " + d.progress + "%" : "") + (d.error ? "\nError: " + d.error : ""))
@@ -285,5 +278,6 @@ module.exports = {
         }
     }
 }
+
 
 
