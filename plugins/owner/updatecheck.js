@@ -1,4 +1,4 @@
-const { checkUpdate, localVersion, REPO_URL } = require("../../lib/updatecheck");
+const { checkUpdate, REPO_URL } = require("../../lib/updatecheck");
 
 module.exports = {
     name: "updatecheck",
@@ -18,7 +18,7 @@ module.exports = {
             return m.reply(`🔔 Ada update!\n\nVersi baru ${result.remote} tersedia, versi bot sekarang ${result.local}.\n${REPO_URL}`);
         }
         if (!result.remote) {
-            return m.reply(`Versi bot sekarang ${result.local}. Repo belum bisa dihubungi, coba lagi nanti ya.`);
+            return m.reply(`❌ Gagal cek update (${result.error || "repo tidak terhubung"}).\nVersi bot sekarang ${result.local}, coba lagi nanti ya.`);
         }
         return m.reply(`✅ ReyCodeBot sudah versi terbaru ${result.local}`);
     }
