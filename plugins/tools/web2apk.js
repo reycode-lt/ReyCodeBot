@@ -7,10 +7,16 @@ const WORKFLOW = "web2apk.yml";
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function parseInput(text) {
-    const parts = String(text || "").split(",").map((part) => part.trim());
+    const parts = String(text || "").split(/[,|;]/).map((part) => part.trim()).filter(Boolean);
     if (parts.length < 4) return null;
-    const [name, version, packageId, url, iconUrl] = parts;
-    return { name, version, packageId, url, iconUrl: iconUrl || "" };
+    const urls = parts.filter((part) => /^https?:\/\//i.test(part));
+    const versionPart = parts.find((part) => /^v?\d+(\.\d+){1,2}$/i.test(part));
+    const packageId = parts.find((part) => /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/i.test(part) && !/^https?:/i.test(part));
+    const name = parts.find((part) => part !== versionPart && part !== packageId && !urls.includes(part));
+    if (!name || !versionPart || !packageId || !urls.length) return null;
+    let version = versionPart.replace(/^v/i, "");
+    if (version.split(".").length === 2) version += ".0";
+    return { name, version, packageId: packageId.toLowerCase(), url: urls[0], iconUrl: urls[1] || "" };
 }
 
 function validate(input) {
@@ -232,3 +238,4 @@ module.exports = {
         }
     }
 };
+
