@@ -165,7 +165,7 @@ async function renderAndSend(sock, m, session, mode) {
     await warung.post("/api/bot/editam/" + session.id + "/render", { wa: warung.waNumber(m), mode })
     const reporter = createProgressReporter(sock, m, label)
     await reporter.start()
-    const deadline = Date.now() + 12 * 60 * 1000
+    const deadline = Date.now() + 30 * 60 * 1000
     while (Date.now() < deadline) {
         await new Promise((resolve) => setTimeout(resolve, 5000))
         let data
@@ -179,8 +179,8 @@ async function renderAndSend(sock, m, session, mode) {
             await reporter.finish("🎬 Render " + label + "…\n" + progressBar(100) + " 100%\n✅ Render selesai, videonya dikirim ya…")
             const video = await fetchVideo(m, session, mode)
             const caption = "✅ Edit AM " + label + " jadi!\n" + (session.title || "Preset AM") +
-                (mode === "preview" ? "\n\nMau kualitas HD? Kirim *editam hd*" : "")
-            if (video.length > 60 * 1024 * 1024) {
+                (mode === "preview" ? "\n\nMau kualitas HD? Kirim *editam hd*" : "\n\nDikirim sebagai dokumen biar nggak ke-compress WhatsApp, kualitas aslinya tetap jernih 🤍")
+            if (mode === "hd" || video.length > 60 * 1024 * 1024) {
                 await sock.sendMessage(m.chat, { document: video, mimetype: "video/mp4", fileName: "editam-" + mode + ".mp4", caption }, { quoted: m.raw })
             } else {
                 await sock.sendMessage(m.chat, { video, mimetype: "video/mp4", caption }, { quoted: m.raw })
