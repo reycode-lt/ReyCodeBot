@@ -62,6 +62,93 @@ function helpText() {
         "• *editam batal* — batalin sesi"
 }
 
+function progressBar(pct) {
+    const filled = Math.max(0, Math.min(10, Math.round(pct / 10)))
+    return "▓".repeat(filled) + "░".repeat(10 - filled)
+}
+
+function progressText(label, data, elapsedMs) {
+    const pct = Math.max(0, Math.min(100, Math.round(Number(data && data.progress) || 0)))
+    let statusLine = "⚙️ Sedang render…"
+    if (data && (data.status === "queued" || data.status === "queue" || data.status === "waiting")) {
+        statusLine = "⏳ Nunggu antrean" + (data.queuePosition ? " ke-" + data.queuePosition : "") + "…"
+    } else if (data && data.queuePosition) {
+        statusLine = "⏳ Antrean ke-" + data.queuePosition + "…"
+    } else if (data && data.status && data.status !== "rendering" && data.status !== "processing" && data.status !== "done") {
+        statusLine = "⚙️ Status: " + data.status
+    }
+    const detik = Math.floor((elapsedMs || 0) / 1000)
+    const waktu = detik >= 60 ? Math.floor(detik / 60) + "m " + (detik % 60) + "d" : detik + "d"
+    return "🎬 Render " + label + "…\n" + progressBar(pct) + " " + pct + "%\n" + statusLine + "\n⏱️ " + waktu
+}
+
+function createProgressReporter(sock, m, label, opts) {
+    const o = opts || {}
+    const nowFn = o.nowFn || Date.now
+    const minIntervalMs = o.minIntervalMs != null ? o.minIntervalMs : 20000
+    const heartbeatMs = o.heartbeatMs != null ? o.heartbeatMs : 30000
+    const startedAt = nowFn()
+    let key = null
+    let editBroken = false
+    let lastEditAt = 0
+    let lastPct = -1
+    let lastStatus = ""
+    let milestoneSent = 0
+    async function start() {
+        const sent = await sock.sendMessage(m.chat, { text: progressText(label, { progress: 0, status: "queued" }, 0) }, { quoted: m.raw })
+        key = sent && sent.key ? sent.key : null
+        if (!key) editBroken = true
+        lastEditAt = nowFn()
+        lastPct = 0
+        lastStatus = "queued"
+    }
+    async function show(text) {
+        if (key && !editBroken) {
+            try {
+                await sock.sendMessage(m.chat, { text, edit: key })
+                return true
+            } catch {
+                editBroken = true
+            }
+        }
+        return false
+    }
+    async function update(data) {
+        const pct = Math.max(0, Math.min(100, Math.round(Number(data && data.progress) || 0)))
+        const status = String((data && data.status) || "")
+        const now = nowFn()
+        const sinceEdit = now - lastEditAt
+        if (editBroken || !key) {
+            const milestone = [25, 50, 75, 100].filter((x) => pct >= x && x > milestoneSent).pop()
+            if (milestone) {
+                milestoneSent = milestone
+                await sock.sendMessage(m.chat, { text: progressText(label, data, now - startedAt) }, { quoted: m.raw }).catch(() => {})
+            }
+            return
+        }
+        const pctJump = pct - lastPct >= 5
+        const statusChanged = status && status !== lastStatus
+        const due = (pctJump && sinceEdit >= minIntervalMs) || sinceEdit >= heartbeatMs || (statusChanged && sinceEdit >= 10000)
+        if (!due) return
+        const ok = await show(progressText(label, data, now - startedAt))
+        if (ok) {
+            lastEditAt = now
+            lastPct = pct
+            lastStatus = status
+        } else {
+            milestoneSent = [25, 50, 75, 100].filter((x) => pct >= x).pop() || 0
+            if (milestoneSent) {
+                await sock.sendMessage(m.chat, { text: progressText(label, data, now - startedAt) }, { quoted: m.raw }).catch(() => {})
+            }
+        }
+    }
+    async function finish(text) {
+        const ok = await show(text)
+        if (!ok) await sock.sendMessage(m.chat, { text }, { quoted: m.raw }).catch(() => {})
+    }
+    return { start, update, finish }
+}
+
 async function fetchVideo(m, session, mode) {
     const base = global.warungPanelUrl || "https://warungpanel.monikalabs.web.id"
     const res = await axios.get(base + "/api/bot/editam/" + session.id + "/video/" + mode, {
@@ -76,7 +163,8 @@ async function fetchVideo(m, session, mode) {
 async function renderAndSend(sock, m, session, mode) {
     const label = mode === "hd" ? "HD" : "preview"
     await warung.post("/api/bot/editam/" + session.id + "/render", { wa: warung.waNumber(m), mode })
-    await m.reply("⏳ Render " + label + " dimulai, tunggu ya. Nanti videonya mama kirim ke sini.")
+    const reporter = createProgressReporter(sock, m, label)
+    await reporter.start()
     const deadline = Date.now() + 12 * 60 * 1000
     while (Date.now() < deadline) {
         await new Promise((resolve) => setTimeout(resolve, 5000))
@@ -88,6 +176,7 @@ async function renderAndSend(sock, m, session, mode) {
             continue
         }
         if (data.status === "done") {
+            await reporter.finish("🎬 Render " + label + "…\n" + progressBar(100) + " 100%\n✅ Render selesai, videonya dikirim ya…")
             const video = await fetchVideo(m, session, mode)
             const caption = "✅ Edit AM " + label + " jadi!\n" + (session.title || "Preset AM") +
                 (mode === "preview" ? "\n\nMau kualitas HD? Kirim *editam hd*" : "")
@@ -99,13 +188,16 @@ async function renderAndSend(sock, m, session, mode) {
             return
         }
         if (data.status === "error" || data.status === "failed") {
-            return m.reply("❌ Render gagal: " + (data.error || "coba lagi ya") + "\nKirim *editam render* buat coba lagi.")
+            return reporter.finish("❌ Render " + label + " gagal: " + (data.error || "coba lagi ya") + "\nKirim *editam render* buat coba lagi.")
         }
+        await reporter.update(data)
     }
-    return m.reply("⏳ Render masih jalan, cek pakai *editam status* ya.")
+    return reporter.finish("⏳ Render " + label + " masih jalan, cek pakai *editam status* ya.")
 }
 
 module.exports = {
+    _progressText: progressText,
+    _createProgressReporter: createProgressReporter,
     name: "editam",
     command: commands,
     category: "tools",
@@ -182,3 +274,5 @@ module.exports = {
         }
     }
 }
+
+
