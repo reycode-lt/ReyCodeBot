@@ -1,0 +1,20 @@
+# Changelog ReyCodeBot
+
+## v1.8.0
+
+### 🆕 Ditambahkan
+- Edit AM di bot WA: editam linkpreset, lalu set1/set2 dst reply foto, render otomatis, ada editam hd/status/batal
+- Progres render persen, pesannya di-edit terus
+- Command add nomor ke grup: add 628xx (format 08xx bisa, banyak nomor sekaligus, privasi dikunci = link undangan otomatis terkirim)
+- Notifikasi update sekarang berisi daftar perubahan
+
+### 🛠️ Difix
+- Mode HD Edit AM yang sebelumnya jatuh ke preview
+- Buffering video hasil Edit AM (streaming Range + faststart)
+- API bot ke-block maintenance Warung Panel
+- cekupdate gagal karena tabrakan cek otomatis/manual
+
+### 🔄 Diperbarui
+- Kualitas render Edit AM: preview 720x1280 30fps CRF17, final CRF16, HD CRF14 resolusi asli
+- Hasil editam bot dikirim sebagai dokumen, anti-compress WhatsApp
+- Waktu tunggu render bot jadi 90 menit
