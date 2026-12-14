@@ -28,7 +28,7 @@ function getSession(m) {
     const db = readDb()
     const session = db[senderKey(m)]
     if (!session) return null
-    if (Date.now() - session.createdAt > 2 * 60 * 60 * 1000) {
+    if (Date.now() - session.createdAt > 2 * 90 * 60 * 1000) {
         delete db[senderKey(m)]
         writeDb(db)
         return null
@@ -165,7 +165,7 @@ async function renderAndSend(sock, m, session, mode) {
     await warung.post("/api/bot/editam/" + session.id + "/render", { wa: warung.waNumber(m), mode })
     const reporter = createProgressReporter(sock, m, label)
     await reporter.start()
-    const deadline = Date.now() + 60 * 60 * 1000
+    const deadline = Date.now() + 90 * 60 * 1000
     while (Date.now() < deadline) {
         await new Promise((resolve) => setTimeout(resolve, 5000))
         let data
