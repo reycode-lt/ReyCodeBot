@@ -1,0 +1,138 @@
+
+{
+    "_comment": "REYCODEDGTL PYTHON EGG - DIGITAL GENERATION TECH LEADERS",
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "exported_at": "2026-12-01T00:00:00+07:00",
+    "name": "🌐 ReyCodeDGTL Python",
+    "author": "python@reycode.web.id",
+    "description": "ReyCodeDGTL Generic Python Egg. Supports Python 3.11-3.15, Git deployment, automatic updates, pip packages, requirements.txt and manual uploads.",
+    "features": [],
+    "docker_images": {
+        "🌐 ReyCode | Python 3.15": "ghcr.io/parkervcp/yolks:python_3.15",
+        "🌐 ReyCode | Python 3.14": "ghcr.io/parkervcp/yolks:python_3.14",
+        "🌐 ReyCode | Python 3.13": "ghcr.io/parkervcp/yolks:python_3.13",
+        "🌐 ReyCode | Python 3.12": "ghcr.io/parkervcp/yolks:python_3.12",
+        "🌐 ReyCode | Python 3.11": "ghcr.io/parkervcp/yolks:python_3.11"
+    },
+    "file_denylist": [],
+    "startup": "cd /home/container && if [[ -d .git ]] && [[ \"{{AUTO_UPDATE}}\" == \"1\" ]]; then git pull --ff-only; fi; if [[ -n \"${PY_PACKAGES}\" ]]; then python -m pip install ${PY_PACKAGES}; fi; if [[ -n \"${REQUIREMENTS_FILE}\" ]] && [[ -f \"/home/container/${REQUIREMENTS_FILE}\" ]]; then python -m pip install -r \"/home/container/${REQUIREMENTS_FILE}\"; fi; if [[ -n \"${CUSTOM_ENVIRONMENT_VARIABLES}\" ]]; then IFS=';' read -ra vars <<< \"${CUSTOM_ENVIRONMENT_VARIABLES}\"; for line in \"${vars[@]}\"; do export \"$line\"; done; fi; if [[ ! -f \"/home/container/${PY_FILE}\" ]]; then echo \"ERROR: Python entry file not found: ${PY_FILE}\"; exit 1; fi; exec /usr/local/bin/python \"/home/container/${PY_FILE}\"",
+    "config": {
+        "files": "{}",
+        "startup": "{\"done\":\"REYCODE_PYTHON_READY\"}",
+        "logs": "{}",
+        "stop": "^C"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\nset -Eeuo pipefail\n\nAPP_DIR=\"/mnt/server\"\ncd \"$APP_DIR\"\n\necho \"========================================\"\necho \"     REYCODEDGTL PYTHON INSTALLER\"\necho \"========================================\"\n\napt-get update\napt-get install -y git curl jq file unzip build-essential python3-dev libffi-dev ca-certificates\n\nmkdir -p \"$APP_DIR\"\ncd \"$APP_DIR\"\n\nif [[ \"${USER_UPLOAD}\" == \"1\" ]]; then\n    echo \"Manual upload enabled. Skipping Git clone.\"\n    echo \"Installation completed.\"\n    exit 0\nfi\n\nif [[ -z \"${GIT_ADDRESS}\" ]]; then\n    echo \"ERROR: Git repository address is empty.\"\n    echo \"Set GIT_ADDRESS or enable USER_UPLOAD.\"\n    exit 1\nfi\n\nREPO_URL=\"${GIT_ADDRESS}\"\nif [[ \"$REPO_URL\" != *.git ]]; then\n    REPO_URL=\"${REPO_URL%/}.git\"\nfi\n\nAUTH_URL=\"$REPO_URL\"\nif [[ -n \"${USERNAME}\" ]] && [[ -n \"${ACCESS_TOKEN}\" ]]; then\n    if [[ \"$REPO_URL\" == https://* ]]; then\n        AUTH_URL=\"https://${USERNAME}:${ACCESS_TOKEN}@${REPO_URL#https://}\"\n    else\n        echo \"ERROR: Token authentication requires an HTTPS repository URL.\"\n        exit 1\n    fi\nfi\n\nif [[ -n \"$(ls -A \"$APP_DIR\" 2>/dev/null)\" ]]; then\n    echo \"Existing files detected. Skipping Git clone.\"\nelse\n    echo \"Cloning Python repository...\"\n    if [[ -n \"${BRANCH}\" ]]; then\n        git clone --single-branch --branch \"$BRANCH\" \"$AUTH_URL\" \"$APP_DIR\"\n    else\n        git clone \"$AUTH_URL\" \"$APP_DIR\"\n    fi\n\n    cd \"$APP_DIR\"\n    if [[ -d .git ]]; then\n        git remote set-url origin \"$REPO_URL\"\n    fi\nfi\n\necho \"Checking Python project...\"\nif [[ -f \"$APP_DIR/requirements.txt\" ]]; then\n    echo \"requirements.txt detected.\"\nelse\n    echo \"No default requirements.txt found.\"\nfi\n\necho \"========================================\"\necho \" REYCODEDGTL PYTHON INSTALLATION DONE\"\necho \"========================================\"\nexit 0",
+            "container": "python:3.14-slim-bookworm",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        {
+            "name": "Python Entry File",
+            "description": "Main Python file used to start the application. Example: main.py or bot.py.",
+            "env_variable": "PY_FILE",
+            "default_value": "main.py",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string",
+            "field_type": "text"
+        },
+        {
+            "name": "Additional Python Packages",
+            "description": "Additional pip packages. Separate multiple package names with spaces. Example: requests aiohttp flask.",
+            "env_variable": "PY_PACKAGES",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string",
+            "field_type": "text"
+        },
+        {
+            "name": "Git Username",
+            "description": "Git username for private repository authentication.",
+            "env_variable": "USERNAME",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string",
+            "field_type": "text"
+        },
+        {
+            "name": "Git Access Token",
+            "description": "Personal access token for private Git repositories. Use minimum required permissions.",
+            "env_variable": "ACCESS_TOKEN",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string",
+            "field_type": "text"
+        },
+        {
+            "name": "Requirements File",
+            "description": "Requirements file path. Example: requirements.txt. Leave blank to skip automatic requirements installation.",
+            "env_variable": "REQUIREMENTS_FILE",
+            "default_value": "requirements.txt",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string",
+            "field_type": "text"
+        },
+        {
+            "name": "Git Repository Address",
+            "description": "Git repository URL. Example: https://github.com/username/repository",
+            "env_variable": "GIT_ADDRESS",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string",
+            "field_type": "text"
+        },
+        {
+            "name": "Git Branch",
+            "description": "Git branch to clone. Leave empty to use the default branch.",
+            "env_variable": "BRANCH",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string",
+            "field_type": "text"
+        },
+        {
+            "name": "Manual File Upload",
+            "description": "Set to 1 to skip Git cloning and use manually uploaded files. Set to 0 to enable Git installation.",
+            "env_variable": "USER_UPLOAD",
+            "default_value": "0",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|boolean",
+            "field_type": "text"
+        },
+        {
+            "name": "Automatic Git Update",
+            "description": "Set to 1 to pull latest Git changes on startup. Set to 0 to disable.",
+            "env_variable": "AUTO_UPDATE",
+            "default_value": "0",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|boolean",
+            "field_type": "text"
+        },
+        {
+            "name": "Custom Environment Variables",
+            "description": "Custom environment variables separated by semicolons. Example: PORT=3000;MODE=production",
+            "env_variable": "CUSTOM_ENVIRONMENT_VARIABLES",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string",
+            "field_type": "text"
+        }
+    ]
+}
+

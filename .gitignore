@@ -1,0 +1,6 @@
+database/
+session/
+session-backup/
+node_modules/
+config.js
+*.log

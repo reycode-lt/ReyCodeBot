@@ -1,0 +1,42 @@
+{
+  "_comment": "ReyCode Generic Golang Egg v2",
+  "meta": {
+    "version": "PTDL_v2",
+    "update_url": null
+  },
+  "name": "ReyCode Golang",
+  "author": "golang@reycode.web.id",
+  "description": "Generic Golang Egg with automatic compilation during installation using Go Modules.",
+  "features": null,
+  "docker_images": {
+    "Go 1.25": "golang:1.25-bookworm"
+  },
+  "file_denylist": [],
+  "startup": "./{{EXECUTABLE}}",
+  "config": {
+    "files": "{}",
+    "startup": "{\"done\":\"REYCODE_GO_READY\"}",
+    "logs": "{}",
+    "stop": "^C"
+  },
+  "scripts": {
+    "installation": {
+      "script": "#!/bin/bash\nset -e\ncd /mnt/server\n\nif [ ! -f go.mod ]; then\n  echo 'ERROR: go.mod not found in server directory.'\n  exit 1\nfi\n\nif [ -z \"${EXECUTABLE}\" ]; then\n  echo 'ERROR: EXECUTABLE is empty.'\n  exit 1\nfi\n\necho 'Installing Go dependencies...'\ngo mod download\n\necho 'Compiling application...'\nCGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags='-s -w' -o \"${EXECUTABLE}\" .\n\nchmod +x \"${EXECUTABLE}\"\necho 'REYCODE_GO_READY'\necho 'Golang installation completed.'",
+      "container": "golang:1.25-bookworm",
+      "entrypoint": "bash"
+    }
+  },
+  "variables": [
+    {
+      "name": "Executable",
+      "description": "Name of the compiled executable.",
+      "env_variable": "EXECUTABLE",
+      "default_value": "server",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "required|string|regex:/^[a-zA-Z0-9_-]+$/",
+      "field_type": "text"
+    }
+  ]
+}
+

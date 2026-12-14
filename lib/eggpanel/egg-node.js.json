@@ -1,0 +1,139 @@
+{
+    "_comment": "REYCODEDGTL NODEJS EGG - PTDL_V2",
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "exported_at": "2026-12-01T00:00:00+07:00",
+    "name": "ReyCodeDGTL Node.js 🌐",
+    "author": "node.js@reycode.web.id",
+    "description": "ReyCodeDGTL Generic Node.js Egg. Supports Node.js 18-24, Git deployment, automatic updates, custom packages and environment variables.",
+    "features": null,
+    "docker_images": {
+    "🌐 ReyCode | Node.js 24": "ghcr.io/parkervcp/yolks:nodejs_24",
+    "🌐 ReyCode | Node.js 23": "ghcr.io/parkervcp/yolks:nodejs_23",
+    "🌐 ReyCode | Node.js 22": "ghcr.io/parkervcp/yolks:nodejs_22",
+    "🌐 ReyCode | Node.js 21": "ghcr.io/parkervcp/yolks:nodejs_21",
+    "🌐 ReyCode | Node.js 20": "ghcr.io/parkervcp/yolks:nodejs_20",
+    "🌐 ReyCode | Node.js 19": "ghcr.io/parkervcp/yolks:nodejs_19",
+    "🌐 ReyCode | Node.js 18": "ghcr.io/parkervcp/yolks:nodejs_18"
+}, 
+    "file_denylist": [],
+    "startup": "if [[ -d /home/container/.git ]] && [[ \"${AUTO_UPDATE}\" == \"1\" ]]; then cd /home/container && git pull --ff-only; fi; if [[ -n \"${NODE_PACKAGES}\" ]]; then /usr/local/bin/npm install ${NODE_PACKAGES}; fi; if [[ -n \"${UNNODE_PACKAGES}\" ]]; then /usr/local/bin/npm uninstall ${UNNODE_PACKAGES}; fi; if [[ -f /home/container/package.json ]]; then cd /home/container && /usr/local/bin/npm install; fi; if [[ -n \"${CUSTOM_ENVIRONMENT_VARIABLES}\" ]]; then vars=$(echo \"${CUSTOM_ENVIRONMENT_VARIABLES}\" | tr ';' '\\n'); while IFS= read -r line; do [[ -n \"$line\" ]] && export \"$line\"; done <<< \"$vars\"; fi; cd /home/container && exec /usr/local/bin/${CMD_RUN};",
+    "config": {
+        "files": "{}",
+        "startup": "{\"done\":\"running\"}",
+        "logs": "{}",
+        "stop": "^C"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\nset -e\n\napt update\napt install -y git curl jq file unzip make gcc g++ python3 python3-dev libtool\n\nmkdir -p /mnt/server\ncd /mnt/server\n\nif [ \"${USER_UPLOAD}\" = \"true\" ] || [ \"${USER_UPLOAD}\" = \"1\" ]; then\n    echo \"User upload enabled. Skipping Git installation.\"\n    exit 0\nfi\n\nif [ -z \"${GIT_ADDRESS}\" ]; then\n    echo \"ERROR: Git repository address is empty.\"\n    exit 1\nfi\n\nif [[ \"${GIT_ADDRESS}\" != *.git ]]; then\n    GIT_ADDRESS=\"${GIT_ADDRESS}.git\"\nfi\n\nif [ -n \"${USERNAME}\" ] && [ -n \"${ACCESS_TOKEN}\" ]; then\n    REPO_HOST=$(echo \"${GIT_ADDRESS}\" | sed -E 's#https?://##')\n    GIT_ADDRESS=\"https://${USERNAME}:${ACCESS_TOKEN}@${REPO_HOST}\"\nfi\n\nif [ -n \"$(ls -A /mnt/server 2>/dev/null)\" ]; then\n    echo \"Existing files detected. Skipping Git clone.\"\nelse\n    if [ -z \"${BRANCH}\" ]; then\n        git clone \"${GIT_ADDRESS}\" .\n    else\n        git clone --single-branch --branch \"${BRANCH}\" \"${GIT_ADDRESS}\" .\n    fi\nfi\n\nif [ -n \"${NODE_PACKAGES}\" ]; then\n    /usr/local/bin/npm install ${NODE_PACKAGES}\nfi\n\nif [ -f /mnt/server/package.json ]; then\n    /usr/local/bin/npm install --omit=dev\nfi\n\nif [ -n \"${USERNAME}\" ] && [ -n \"${ACCESS_TOKEN}\" ] && [ -d /mnt/server/.git ]; then\n    git -C /mnt/server remote set-url origin \"$(echo \"${GIT_ADDRESS}\" | sed -E 's#https://[^@]+@#https://#')\"\nfi\n\necho \"ReyCodeDGTL Node.js installation completed.\"\nexit 0",
+            "container": "node:22-bookworm-slim",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        {
+            "name": "Git Repo Address",
+            "description": "GitHub repository URL to clone.",
+            "env_variable": "GIT_ADDRESS",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string",
+            "field_type": "text"
+        },
+        {
+            "name": "Install Branch",
+            "description": "Git branch to install.",
+            "env_variable": "BRANCH",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string",
+            "field_type": "text"
+        },
+        {
+            "name": "Git Username",
+            "description": "Git username for private repositories.",
+            "env_variable": "USERNAME",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string",
+            "field_type": "text"
+        },
+        {
+            "name": "Git Access Token",
+            "description": "Git personal access token for private repositories.",
+            "env_variable": "ACCESS_TOKEN",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string",
+            "field_type": "text"
+        },
+        {
+            "name": "Command Run",
+            "description": "Command used to start the Node.js application.",
+            "env_variable": "CMD_RUN",
+            "default_value": "npm start",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string",
+            "field_type": "text"
+        },
+        {
+            "name": "Node Packages",
+            "description": "Additional npm packages to install before startup.",
+            "env_variable": "NODE_PACKAGES",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string",
+            "field_type": "text"
+        },
+        {
+            "name": "Uninstall Node Packages",
+            "description": "npm packages to uninstall before startup.",
+            "env_variable": "UNNODE_PACKAGES",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string",
+            "field_type": "text"
+        },
+        {
+            "name": "Auto Update",
+            "description": "Automatically pull the latest Git repository changes on startup.",
+            "env_variable": "AUTO_UPDATE",
+            "default_value": "0",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|boolean",
+            "field_type": "text"
+        },
+        {
+            "name": "User Upload",
+            "description": "Skip Git cloning when uploading project files manually.",
+            "env_variable": "USER_UPLOAD",
+            "default_value": "0",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|boolean",
+            "field_type": "text"
+        },
+        {
+            "name": "Custom Environment Variables",
+            "description": "Custom environment variables separated by semicolons. Example: NODE_ENV=production;PORT=3000",
+            "env_variable": "CUSTOM_ENVIRONMENT_VARIABLES",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string",
+            "field_type": "text"
+        }
+    ]
+}
+
