@@ -35,6 +35,7 @@ HD gambar, sound sticker, jualan panel, nokos, sampai penjaga grup otomatis.
 | 👤 **Profil & Saldo** | `profil` | Lihat akun, koin, dan saldo kunci Nokos |
 | 🖥️ **Beli Panel** | `belipanel` | Beli panel Pterodactyl pakai koin Warung Panel |
 | 📱 **Nokos** | `nokos` | Beli nomor virtual pakai saldo kunci |
+| 🎮 **Fake FF Lobby** | `fakeff duo Nama1\|Nama2` | Gambar lobby Free Fire palsu solo/duo/squad4/squad5, tambah nomor lobby di belakang atau random, grup & pribadi |
 | 🔄 **Cek Update** | `cekupdate` | Cek versi terbaru + daftar perubahan (Ditambahkan / Difix / Diperbarui) |
 
 ## 📦 Kategori Plugin
