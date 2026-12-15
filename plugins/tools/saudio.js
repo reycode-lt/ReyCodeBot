@@ -322,196 +322,247 @@ function buildQuotedContext(m) {
     return contextInfo;
 }
 
+
+const SESSION_DIR = path.join(__dirname, "..", "..", "database", "saudio-session");
+const SESSION_TTL_MS = 5 * 60 * 1000;
+const processingSenders = new Set();
+const cooldownUntil = new Map();
+
+function sessionFile(m) {
+    const key = crypto.createHash("sha256").update(String(m.senderNumber || m.sender || "") + "|" + String(m.chat || "")).digest("hex").slice(0, 32);
+    return path.join(SESSION_DIR, key);
+}
+
+function saveSession(m, visualBuffer, visualKind, isAnimated) {
+    fs.mkdirSync(SESSION_DIR, { recursive: true });
+    const base = sessionFile(m);
+    fs.writeFileSync(base + ".bin", visualBuffer);
+    fs.writeFileSync(base + ".json", JSON.stringify({ visualKind, isAnimated: Boolean(isAnimated), expiresAt: Date.now() + SESSION_TTL_MS }), "utf8");
+}
+
+function loadSession(m) {
+    const base = sessionFile(m);
+    try {
+        const meta = JSON.parse(fs.readFileSync(base + ".json", "utf8"));
+        if (!meta.expiresAt || Date.now() > meta.expiresAt) {
+            clearSession(m);
+            return null;
+        }
+        const visualBuffer = fs.readFileSync(base + ".bin");
+        if (!visualBuffer.length) return null;
+        return { ...meta, visualBuffer };
+    } catch {
+        return null;
+    }
+}
+
+function clearSession(m) {
+    const base = sessionFile(m);
+    try { if (fs.existsSync(base + ".bin")) fs.unlinkSync(base + ".bin"); } catch {}
+    try { if (fs.existsSync(base + ".json")) fs.unlinkSync(base + ".json"); } catch {}
+}
+
+function isAudioMessage(m) {
+    if (m.isAudio) return true;
+    if (!m.isDocument) return false;
+    const mime = String(m.msg?.mimetype || "").toLowerCase();
+    const name = String(m.msg?.fileName || "").toLowerCase();
+    return mime.startsWith("audio/") || /\.(mp3|ogg|opus|wav|m4a|aac|flac)$/.test(name);
+}
+
+async function createSoundSticker(sock, m, { visualBuffer, visualKind, isAnimatedHint, rawAudioBuffer, strictAudio }) {
+    patchAudioStickerProto();
+    const packname = global.botName || "ReyCodeBot";
+    const author = global.ownerName || "ReyCodeDGTL";
+    let stickerWebpBuffer = null;
+    let isAnimated = Boolean(isAnimatedHint);
+    if (visualKind === "video") {
+        isAnimated = true;
+        stickerWebpBuffer = await writeExifVid(visualBuffer, { packname, author });
+    } else if (visualKind === "image") {
+        stickerWebpBuffer = await writeExifImg(visualBuffer, { packname, author });
+    } else {
+        isAnimated = isAnimated || checkIsAnimatedWebp(visualBuffer);
+        stickerWebpBuffer = await addExif(visualBuffer, packname, author);
+    }
+    if (!stickerWebpBuffer || !Buffer.isBuffer(stickerWebpBuffer)) {
+        throw new Error("Gagal memproses format WebP stiker.");
+    }
+    if (!isAnimated) isAnimated = checkIsAnimatedWebp(stickerWebpBuffer);
+    if (isAnimated && stickerWebpBuffer.length > 900 * 1024) {
+        stickerWebpBuffer = await compressAnimatedWebp(stickerWebpBuffer, 900 * 1024);
+        stickerWebpBuffer = await addExif(stickerWebpBuffer, packname, author);
+    }
+    if (!rawAudioBuffer || !rawAudioBuffer.length) throw new Error("Gagal mengambil data audio.");
+    const opusAudioBuffer = await convertAudioToOpus(rawAudioBuffer, strictAudio);
+    const [stickerMedia, audioMedia] = await Promise.all([
+        prepareWAMessageMedia({ sticker: stickerWebpBuffer }, { upload: sock.waUploadToServer }),
+        prepareWAMessageMedia({ audio: opusAudioBuffer, mimetype: "audio/ogg; codecs=opus" }, { upload: sock.waUploadToServer })
+    ]);
+    const stickerMsg = stickerMedia.stickerMessage;
+    const audioMsg = audioMedia.audioMessage;
+    if (!stickerMsg) throw new Error("Gagal mengunggah stiker ke server WhatsApp.");
+    stickerMsg.width = 64;
+    stickerMsg.height = 64;
+    stickerMsg.fileLength = stickerWebpBuffer.length;
+    stickerMsg.isAnimated = Boolean(isAnimated);
+    stickerMsg.stickerSentTs = Date.now();
+    stickerMsg.isAvatar = false;
+    stickerMsg.isAiSticker = false;
+    stickerMsg.isLottie = false;
+    stickerMsg.premium = 0;
+    stickerMsg.emojis = "✨";
+    stickerMsg.contextInfo = {
+        ...buildQuotedContext(m),
+        mediaDomainInfo: { mediaKeyDomain: "MEDIA_KEY_DOMAIN_E2EE", e2EeMediaKey: stickerMsg.mediaKey },
+        experienceIds: [13001]
+    };
+    if (isAnimated) {
+        try {
+            const thumbRes = await extractImageThumb(stickerWebpBuffer, 64);
+            if (thumbRes?.buffer) stickerMsg.pngThumbnail = thumbRes.buffer;
+        } catch {}
+    }
+    if (audioMsg) {
+        audioMsg.mimetype = "audio/ogg; codecs=opus";
+        audioMsg.fileLength = opusAudioBuffer.length;
+        delete audioMsg.ptt;
+        audioMsg.contextInfo = {
+            mediaDomainInfo: { mediaKeyDomain: "MEDIA_KEY_DOMAIN_E2EE", e2EeMediaKey: audioMsg.mediaKey }
+        };
+        stickerMsg.audioMessage = audioMsg;
+    }
+    const messageId = typeof generateMessageIDV2 === "function" ? generateMessageIDV2(sock.user?.id) : undefined;
+    await sock.relayMessage(
+        m.chat,
+        {
+            messageContextInfo: { messageSecret: crypto.randomBytes(32) },
+            audioStickerMessage: { message: { stickerMessage: stickerMsg } }
+        },
+        messageId ? { messageId } : {}
+    );
+}
+
+async function processSoundSticker(sock, m, options) {
+    const sender = String(m.senderNumber || m.sender || "");
+    if (processingSenders.has(sender)) {
+        await m.reply("⏳ Sound sticker kamu masih diproses, tunggu sebentar ya.");
+        return;
+    }
+    const waitMs = (cooldownUntil.get(sender) || 0) - Date.now();
+    if (waitMs > 0) {
+        await m.reply(`⏳ Tunggu ${Math.ceil(waitMs / 1000)} detik lagi ya sebelum buat sound sticker berikutnya.`);
+        return;
+    }
+    processingSenders.add(sender);
+    await m.react("⏳");
+    try {
+        await createSoundSticker(sock, m, options);
+        await m.react("✅");
+    } catch (err) {
+        console.error("[SAUDIO ERROR]", err);
+        await m.react("❌");
+        await m.reply(`❌ Gagal membuat Sound Sticker.\nAlasan: ${err.message || "Terjadi kesalahan sistem"}`);
+    } finally {
+        processingSenders.delete(sender);
+        cooldownUntil.set(sender, Date.now() + 10000);
+    }
+}
+
 module.exports = {
     name: "Sound Sticker",
     command: ["saudio", "soundsticker", "stikersuara"],
     category: "Tools",
 
+    async before(sock, m) {
+        if (!m || m.fromMe || !isAudioMessage(m)) return false;
+        const session = loadSession(m);
+        if (!session) return false;
+        clearSession(m);
+        const rawAudioBuffer = await getMediaBuffer(sock, m);
+        if (!rawAudioBuffer || !rawAudioBuffer.length) {
+            await m.react("❌");
+            await m.reply("❌ Gagal mengunduh audionya. Reply foto dengan *saudio* lagi lalu kirim ulang audionya ya.");
+            return true;
+        }
+        await processSoundSticker(sock, m, {
+            visualBuffer: session.visualBuffer,
+            visualKind: session.visualKind,
+            isAnimatedHint: session.isAnimated,
+            rawAudioBuffer,
+            strictAudio: false
+        });
+        return true;
+    },
+
     async run(sock, m, { text, prefix, command }) {
         patchAudioStickerProto();
-
+        const arg = String(text || "").trim().toLowerCase();
+        if (arg === "batal" || arg === "cancel") {
+            const had = loadSession(m);
+            clearSession(m);
+            return m.reply(had ? "✅ Sesi saudio dibatalin ya." : "Nggak ada sesi saudio yang lagi nunggu audio.");
+        }
         const urlMatch = text ? text.trim().match(/https?:\/\/[^\s]+/i) : null;
         const audioUrl = urlMatch ? urlMatch[0] : null;
-
         const q = m.quoted;
         const qMime = String(q?.msg?.mimetype || q?.mtype || "").toLowerCase();
         const mMime = String(m.msg?.mimetype || m.mtype || "").toLowerCase();
-
         const isQuotedAudio = Boolean(q && (q.isAudio || /audio|ptt|ogg|mp3|wav|m4a/.test(qMime)));
         const isSelfVisual = Boolean(m.isImage || m.isVideo || /image|video/.test(mMime));
-
         let visualTarget = null;
         if (isQuotedAudio && isSelfVisual) {
             visualTarget = m;
         } else {
             const candidate = q || m;
             const candMime = String(candidate.msg?.mimetype || candidate.mtype || "").toLowerCase();
-            if (
-                candidate.isImage ||
-                candidate.isVideo ||
-                candidate.isSticker ||
-                /image|video|sticker|webp/.test(candMime)
-            ) {
+            if (candidate.isImage || candidate.isVideo || candidate.isSticker || /image|video|sticker|webp/.test(candMime)) {
                 visualTarget = candidate;
             }
         }
-
-        const targetMime = String(visualTarget?.msg?.mimetype || visualTarget?.mtype || "").toLowerCase();
-        const isTargetVideo = Boolean(visualTarget && (visualTarget.isVideo || /video/.test(targetMime)));
-
-        if (!audioUrl && !isQuotedAudio && !isTargetVideo) {
+        if (!visualTarget) {
+            if (loadSession(m)) {
+                return m.reply("🔊 Fotonya sudah mama simpan. Sekarang kirim audionya ya (voice note / file audio), nggak perlu reply apa-apa. Batal: *saudio batal*");
+            }
             return m.reply(
                 `🔊 *SOUND STICKER MAKER*\n\n` +
-                `*Opsi 1 — Reply / Kirim Video (Tanpa URL):*\n` +
-                `• Reply atau kirim video dengan *${prefix + command}* (suara diambil langsung dari video)\n\n` +
-                `*Opsi 2 — Pakai URL Audio:*\n` +
-                `• Reply stiker / foto / video dengan *${prefix + command} <URL Audio MP3>*`
+                `*Cara baru — Foto + Audio:*\n` +
+                `1. Reply foto/stiker dengan *${prefix + command}*, atau kirim foto caption *${prefix + command}*\n` +
+                `2. Bot minta audionya, lalu kirim voice note / file audio biasa (nggak perlu reply)\n\n` +
+                `*Cara lain:*\n` +
+                `• Reply / kirim video dengan *${prefix + command}* (suara dari video)\n` +
+                `• Reply stiker / foto / video dengan *${prefix + command} <URL Audio MP3>*\n` +
+                `• Batalin sesi: *${prefix + command} batal*`
             );
         }
-
-        if (!visualTarget) {
-            return m.reply("❌ Harap *reply* stiker (statis/bergerak), video, atau foto yang ingin dipasangkan suara!");
-        }
-
+        const targetMime = String(visualTarget?.msg?.mimetype || visualTarget?.mtype || "").toLowerCase();
+        const isTargetVideo = Boolean(visualTarget.isVideo || /video/.test(targetMime));
+        const visualKind = isTargetVideo ? "video" : (visualTarget.isImage || /image/.test(targetMime)) && !/webp/.test(targetMime) ? "image" : "sticker";
         await m.react("⏳");
-
-        const packname = global.botName || "ReyCodeBot";
-        const author = global.ownerName || "ReyCodeDGTL";
-
-        try {
-            const rawBuffer = await getMediaBuffer(sock, visualTarget);
-            if (!rawBuffer || rawBuffer.length === 0) {
-                await m.react("❌");
-                return m.reply("❌ Gagal mengunduh stiker/media target! Pastikan media belum expired di WhatsApp.");
-            }
-
-            let stickerWebpBuffer = null;
-            let isAnimated = Boolean(visualTarget.msg?.isAnimated);
-
-            if (isTargetVideo) {
-                isAnimated = true;
-                stickerWebpBuffer = await writeExifVid(rawBuffer, { packname, author });
-            } else if ((visualTarget.isImage || /image/.test(targetMime)) && !/webp/.test(targetMime)) {
-                stickerWebpBuffer = await writeExifImg(rawBuffer, { packname, author });
-            } else {
-                isAnimated = isAnimated || checkIsAnimatedWebp(rawBuffer);
-                stickerWebpBuffer = await addExif(rawBuffer, packname, author);
-            }
-
-            if (!stickerWebpBuffer || !Buffer.isBuffer(stickerWebpBuffer)) {
-                throw new Error("Gagal memproses format WebP stiker.");
-            }
-
-            if (!isAnimated) {
-                isAnimated = checkIsAnimatedWebp(stickerWebpBuffer);
-            }
-
-            if (isAnimated && stickerWebpBuffer.length > 900 * 1024) {
-                stickerWebpBuffer = await compressAnimatedWebp(stickerWebpBuffer, 900 * 1024);
-                stickerWebpBuffer = await addExif(stickerWebpBuffer, packname, author);
-            }
-
-            // Prioritas audio: 1. Reply VN/Audio -> 2. URL Audio -> 3. Audio bawaan video
-            const useVideoAudio = !isQuotedAudio && !audioUrl && isTargetVideo;
-            const rawAudioBuffer = isQuotedAudio
-                ? await getMediaBuffer(sock, q)
-                : audioUrl
-                    ? await downloadBufferFromUrl(audioUrl)
-                    : rawBuffer;
-
-            if (!rawAudioBuffer || !rawAudioBuffer.length) {
-                throw new Error("Gagal mengambil data audio.");
-            }
-
-            const opusAudioBuffer = await convertAudioToOpus(rawAudioBuffer, useVideoAudio);
-
-            const [stickerMedia, audioMedia] = await Promise.all([
-                prepareWAMessageMedia(
-                    { sticker: stickerWebpBuffer },
-                    { upload: sock.waUploadToServer }
-                ),
-                prepareWAMessageMedia(
-                    { audio: opusAudioBuffer, mimetype: "audio/ogg; codecs=opus" },
-                    { upload: sock.waUploadToServer }
-                )
-            ]);
-
-            const stickerMsg = stickerMedia.stickerMessage;
-            const audioMsg = audioMedia.audioMessage;
-
-            if (!stickerMsg) {
-                throw new Error("Gagal mengunggah stiker ke server WhatsApp.");
-            }
-
-            stickerMsg.width = 64;
-            stickerMsg.height = 64;
-            stickerMsg.fileLength = stickerWebpBuffer.length;
-            stickerMsg.isAnimated = Boolean(isAnimated);
-            stickerMsg.stickerSentTs = Date.now();
-            stickerMsg.isAvatar = false;
-            stickerMsg.isAiSticker = false;
-            stickerMsg.isLottie = false;
-            stickerMsg.premium = 0;
-            stickerMsg.emojis = "✨";
-
-            const baseCtx = buildQuotedContext(m);
-            stickerMsg.contextInfo = {
-                ...baseCtx,
-                mediaDomainInfo: {
-                    mediaKeyDomain: "MEDIA_KEY_DOMAIN_E2EE",
-                    e2EeMediaKey: stickerMsg.mediaKey
-                },
-                experienceIds: [13001]
-            };
-
-            if (isAnimated) {
-                try {
-                    const thumbRes = await extractImageThumb(stickerWebpBuffer, 64);
-                    if (thumbRes?.buffer) {
-                        stickerMsg.pngThumbnail = thumbRes.buffer;
-                    }
-                } catch {}
-            }
-
-            if (audioMsg) {
-                audioMsg.mimetype = "audio/ogg; codecs=opus";
-                audioMsg.fileLength = opusAudioBuffer.length;
-                delete audioMsg.ptt;
-                audioMsg.contextInfo = {
-                    mediaDomainInfo: {
-                        mediaKeyDomain: "MEDIA_KEY_DOMAIN_E2EE",
-                        e2EeMediaKey: audioMsg.mediaKey
-                    }
-                };
-                stickerMsg.audioMessage = audioMsg;
-            }
-
-            const messageId = typeof generateMessageIDV2 === "function"
-                ? generateMessageIDV2(sock.user?.id)
-                : undefined;
-
-            await sock.relayMessage(
-                m.chat,
-                {
-                    messageContextInfo: {
-                        messageSecret: crypto.randomBytes(32)
-                    },
-                    audioStickerMessage: {
-                        message: {
-                            stickerMessage: stickerMsg
-                        }
-                    }
-                },
-                messageId ? { messageId } : {}
-            );
-
-            await m.react("✅");
-        } catch (err) {
-            console.error("[SAUDIO ERROR]", err);
+        const rawBuffer = await getMediaBuffer(sock, visualTarget);
+        if (!rawBuffer || rawBuffer.length === 0) {
             await m.react("❌");
-            return m.reply(`❌ Gagal membuat Sound Sticker.\nAlasan: ${err.message || "Terjadi kesalahan sistem"}`);
+            return m.reply("❌ Gagal mengunduh stiker/media target! Pastikan media belum expired di WhatsApp.");
         }
+        if (!audioUrl && !isQuotedAudio && !isTargetVideo) {
+            saveSession(m, rawBuffer, visualKind, visualTarget.msg?.isAnimated);
+            await m.react("🔊");
+            return m.reply("🔊 Fotonya sudah mama simpan 🤍\nSekarang kirim audionya ya (voice note / file audio dari WA), nggak perlu reply apa-apa.\nDitunggu 5 menit, batalin pakai *saudio batal*.");
+        }
+        const useVideoAudio = !isQuotedAudio && !audioUrl && isTargetVideo;
+        let rawAudioBuffer = null;
+        try {
+            rawAudioBuffer = isQuotedAudio ? await getMediaBuffer(sock, q) : audioUrl ? await downloadBufferFromUrl(audioUrl) : rawBuffer;
+        } catch (err) {
+            await m.react("❌");
+            return m.reply(`❌ Gagal membuat Sound Sticker.\nAlasan: ${err.message || "Gagal mengambil data audio."}`);
+        }
+        await processSoundSticker(sock, m, {
+            visualBuffer: rawBuffer,
+            visualKind,
+            isAnimatedHint: visualTarget.msg?.isAnimated,
+            rawAudioBuffer,
+            strictAudio: useVideoAudio
+        });
     }
 };
-
-

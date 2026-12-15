@@ -21,3 +21,4 @@
 - Kualitas render Edit AM: preview 720x1280 30fps CRF17, final CRF16, HD CRF14 resolusi asli
 - Hasil editam bot dikirim sebagai dokumen, anti-compress WhatsApp
 - Waktu tunggu render bot jadi 90 menit
+- Saudio flow baru: reply foto/stiker + saudio, bot minta audionya, lalu kirim voice note/file audio biasa tanpa reply (sesi 5 menit, saudio batal buat batalin)
