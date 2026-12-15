@@ -69,27 +69,16 @@ module.exports = {
 
             try {
                 await sock.sendMessage(m.chat, {
-                    richMessage: {
-                        richmsg: {
-                            title: "ReyCodeBot",
-                            text: `# ${fileName}\nSource: \`${sourcePath}\``,
-                            code: {
-                                language: "javascript",
-                                code
-                            },
-                            tip: "richmessage",
-                            suggestions: [
-                                `getp ${fileName}`,
-                                "menu",
-                                "ping"
-                            ],
-                            footer: "ReyCodeBot"
-                        }
+                    richResponse: {
+                        text: `# ReyCodeBot\n## ${fileName}\nSource: \`${sourcePath}\``,
+                        code,
+                        language: "javascript"
                     }
                 }, {
                     quoted: m.raw
                 });
-            } catch {
+            } catch (richErr) {
+                console.error("[GET PLUGIN RICH ERROR]", richErr);
                 if (code.length <= 3500) {
                     await m.reply(
                         `📂 *GET PLUGIN:* \`${fileName}\`\n📂 Source: ${sourcePath}\n\n` +

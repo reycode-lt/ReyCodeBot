@@ -32,6 +32,8 @@
 - Jadibot sekarang bangun lagi sendiri habis bot restart, nggak perlu pairing ulang
 - rvo: ketahuan akar masalahnya, WhatsApp sekarang menahan media view once dari bot perangkat web (mediaKey dan URL kosong, isinya nggak pernah sampai ke bot). Bot sekarang mendeteksi view once yang ditahan dan kasih pesan jujur (kirim ulang nggak membantu), mencatat stub view once di log, dan langsung menyimpan view once yang payload-nya benar-benar sampai. Biar rvo jalan lagi bot perlu pairing ulang sebagai perangkat Android
 
+- getp rich-nya beneran jalan: kemarin salah kunci (richMessage), fork Baileys kenalnya richResponse, jadi selalu jatuh ke file .js. Sekarang code tampil di blok code rich, fallback cuma kalau beneran gagal dan error-nya dicatat di log
+
 ### 🔄 Diperbarui
 - Kualitas render Edit AM: preview 720x1280 30fps CRF17, final CRF16, HD CRF14 resolusi asli
 - Hasil editam bot dikirim sebagai dokumen, anti-compress WhatsApp

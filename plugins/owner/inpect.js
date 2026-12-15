@@ -104,24 +104,16 @@ module.exports = {
                 await sock.sendMessage(
                     m.chat,
                     {
-                        richMessage: {
-                            title: "🔍 WHATSAPP INSPECT",
-                            text: summaryText,
-                            editrich: {
-                                title: "WhatsApp Proto Code",
-                                text: summaryText,
-                                code: {
-                                    language: "javascript",
-                                    code: finalCodeOutput
-                                },
-                                suggestions: [`Tipe: ${realType}`, "WhatsAppCode"],
-                                footer: `© ${global.botName || "ReyCodeBot"}`
-                            }
+                        richResponse: {
+                            text: `# 🔍 WHATSAPP INSPECT\n${summaryText}`,
+                            code: finalCodeOutput,
+                            language: "javascript"
                         }
                     },
                     { quoted: m.raw }
                 );
-            } catch {
+            } catch (richErr) {
+                console.error("[INSPECT RICH ERROR]", richErr);
                 if (finalCodeOutput.length <= 3500) {
                     await m.reply(
                         `🔍 *INSPECT MESSAGE*\n${summaryText}\n\n` +
