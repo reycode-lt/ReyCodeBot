@@ -65,23 +65,48 @@ module.exports = {
             await m.react("⏳");
 
             const code = fs.readFileSync(filePath, "utf8");
+            const sourcePath = `plugins/${found.rel}`;
 
-            if (code.length <= 3500) {
-                await m.reply(
-                    `📂 *GET PLUGIN:* \`${fileName}\`\n📂 Lokasi: plugins/${found.rel}\n\n` +
-                    `\`\`\`javascript\n${code}\n\`\`\``
-                );
-            } else {
-                await sock.sendMessage(
-                    m.chat,
-                    {
-                        document: Buffer.from(code, "utf8"),
-                        fileName,
-                        mimetype: "application/javascript",
-                        caption: `📂 Source code plugin: *${fileName}*\n📂 Lokasi: plugins/${found.rel}`
-                    },
-                    { quoted: m.raw }
-                );
+            try {
+                await sock.sendMessage(m.chat, {
+                    richMessage: {
+                        richmsg: {
+                            title: "ReyCodeBot",
+                            text: `# ${fileName}\nSource: \`${sourcePath}\``,
+                            code: {
+                                language: "javascript",
+                                code
+                            },
+                            tip: "richmessage",
+                            suggestions: [
+                                `getp ${fileName}`,
+                                "menu",
+                                "ping"
+                            ],
+                            footer: "ReyCodeBot"
+                        }
+                    }
+                }, {
+                    quoted: m.raw
+                });
+            } catch {
+                if (code.length <= 3500) {
+                    await m.reply(
+                        `📂 *GET PLUGIN:* \`${fileName}\`\n📂 Source: ${sourcePath}\n\n` +
+                        `\`\`\`javascript\n${code}\n\`\`\``
+                    );
+                } else {
+                    await sock.sendMessage(
+                        m.chat,
+                        {
+                            document: Buffer.from(code, "utf8"),
+                            fileName,
+                            mimetype: "application/javascript",
+                            caption: `📂 Source code plugin: *${fileName}*\n📂 Source: ${sourcePath}`
+                        },
+                        { quoted: m.raw }
+                    );
+                }
             }
 
             await m.react("✅");
@@ -95,6 +120,3 @@ module.exports = {
         }
     }
 };
-
-
-

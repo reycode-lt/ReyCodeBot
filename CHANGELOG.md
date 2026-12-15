@@ -46,3 +46,4 @@
 - Stiker brat/bratvid diperbaiki: teks sekarang tebal (bold + outline) dan nempel kiri atas kayak album Brat, nggak lagi tipis di tengah
 - Fitur stiker quote dihapus
 - fakemsg dikembalikan ke code asli: reply pesan lalu fakemsg <teks> (alias fmsg/fakedmsg), khusus owner
+- getp sekarang pakai richMessage: code plugin tampil di dalam blok code, ada nama source-nya (plugins/...), khusus owner, fallback teks/dokumen kalau rich gagal terkirim
