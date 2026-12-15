@@ -4,6 +4,7 @@
 
 ### 🆕 Ditambahkan
 - Edit AM di bot WA: editam linkpreset, lalu set1/set2 dst reply foto, render otomatis, ada editam hd/status/batal
+- Edit AM sekarang bisa di grup juga, bukan cuma chat pribadi (sesi per orang per chat, set1 di grup reply foto sendiri)
 - Progres render persen, pesannya di-edit terus
 - Command add nomor ke grup: add 628xx (format 08xx bisa, banyak nomor sekaligus, privasi dikunci = link undangan otomatis terkirim)
 - Notifikasi update sekarang berisi daftar perubahan

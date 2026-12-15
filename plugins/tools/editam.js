@@ -25,32 +25,46 @@ function senderKey(m) {
     return String(m.sender || "").split("@")[0].replace(/[^0-9]/g, "")
 }
 
+function sessionKey(m) {
+    return senderKey(m) + "|" + String(m.chat || "")
+}
+
 function getSession(m) {
     const db = readDb()
-    const session = db[senderKey(m)]
+    const key = sessionKey(m)
+    const legacyKey = senderKey(m)
+    const session = db[key] || (!m.isGroup ? db[legacyKey] : null)
     if (!session) return null
     if (Date.now() - session.createdAt > 2 * 90 * 60 * 1000) {
-        delete db[senderKey(m)]
+        delete db[key]
+        if (!m.isGroup) delete db[legacyKey]
         writeDb(db)
         return null
+    }
+    if (!db[key] && !m.isGroup) {
+        db[key] = session
+        delete db[legacyKey]
+        writeDb(db)
     }
     return session
 }
 
 function saveSession(m, session) {
     const db = readDb()
-    db[senderKey(m)] = session
+    db[sessionKey(m)] = session
+    if (!m.isGroup) delete db[senderKey(m)]
     writeDb(db)
 }
 
 function clearSession(m) {
     const db = readDb()
-    delete db[senderKey(m)]
+    delete db[sessionKey(m)]
+    if (!m.isGroup) delete db[senderKey(m)]
     writeDb(db)
 }
 
 function helpText() {
-    return "🎬 *EDIT AM*\n\n" +
+    return "🎬 *EDIT AM*\nBisa di chat pribadi & grup ya 🤍\n\n" +
         "1. Kirim: *editam linkpreset*\n" +
         "Contoh: editam https://alightcreative.com/am/share/xxxxx\n" +
         "2. Bot kasih tau butuh berapa foto\n" +
@@ -209,13 +223,14 @@ async function renderAndSendInner(sock, m, session, mode) {
 module.exports = {
     _progressText: progressText,
     _createProgressReporter: createProgressReporter,
+    _sessionKey: sessionKey,
+    _getSession: getSession,
+    _saveSession: saveSession,
+    _clearSession: clearSession,
     name: "editam",
     command: commands,
     category: "tools",
     async run(sock, m, { text, command }) {
-        if (m.isGroup) {
-            return m.reply("Edit AM di chat pribadi bot ya 🙏")
-        }
         const cmd = String(command || "").toLowerCase()
         const arg = String(text || "").trim()
         try {
@@ -227,6 +242,9 @@ module.exports = {
                 if (slot < 1 || slot > session.count) return m.reply("Preset ini butuh " + session.count + " foto, jadi set1 sampai set" + session.count + " ya.")
                 const target = m.isImage ? m : m.quoted
                 if (!target || !target.isImage) return m.reply("Kirim foto dulu, lalu *reply foto itu* dengan *" + cmd + "* ya.")
+                if (m.isGroup && !m.isImage && target.senderNumber && target.senderNumber !== senderKey(m)) {
+                    return m.reply("Di grup, *" + cmd + "* harus reply foto kamu sendiri ya, biar nggak ketuker sama foto orang lain 🙏")
+                }
                 await m.react("⏳")
                 const buffer = await target.download()
                 if (!buffer || !buffer.length) {
