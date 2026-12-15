@@ -4,7 +4,6 @@
 
 ### 🆕 Ditambahkan
 - Game Speedy Dash: ketik dash (alias sonic/speedy/speeddash), game HTML lari landak bisa dimainkan langsung di chat (tombol BOOST & JUMP, kumpulin ring, hindari turret laser merah, boss tiap 50 ring, ada musik & sound, mute persisten), grup & pribadi
-- Play HTML: playhtml <judul> (alias play3/htmlplay) kirim player lagu Spotify HTML yang bisa diputar langsung di chat (cover, judul, artis, tombol play bawaan, kotak cari lagu lain), pakai API play2, grup & pribadi
 - Game Dino Runner: ketik dino, game HTML Dino Runner bisa dimainkan langsung di chat (tap layar buat lompat, ada skor & best score), grup & pribadi
 - Car Display: cardisplay <teks> bikin gambar teks amber nyala di layar display mobil (pakai \n atau | buat ganti baris, alias cardisp, grup & pribadi)
 - Command blockcmd/unblockcmd/listblockcmd khusus owner: blokir command bot biar tidak bisa dipakai (bisa banyak sekaligus, tersimpan di database, blockcmd sendiri tidak bisa diblokir biar tidak terkunci)
@@ -32,7 +31,6 @@
 - MediaFire Downloader: mediafire/mf <link> download file MediaFire, file di bawah 100MB dikirim sebagai dokumen, yang lebih besar dikasih link download langsung
 
 ### 🛠️ Difix
-- playhtml diperbaiki: WhatsApp memblokir gambar/audio dari link luar di player HTML, jadi cover sekarang ditanam langsung dan lagu dikompres lalu ditanam ke player, diputar pakai Web Audio. UI baru: piringan cover muter, equalizer, tombol play/pause, maju/mundur 10 detik, bar bisa ditekan buat loncat
 - me canvas: foto profil sekarang diambil dari JID nomor (participantAlt/LID mapping) bukan cuma LID, nama huruf fancy/emoji dinormalkan biar nggak jadi kotak/? di canvas
 - Mode HD Edit AM yang sebelumnya jatuh ke preview
 - Buffering video hasil Edit AM (streaming Range + faststart)
@@ -50,6 +48,7 @@
 - delete pesan sekarang jalan: m.quoted.key sekarang ada isinya (sebelumnya kosong jadi error Invalid media type), sendMessage { delete: m.quoted.key } menghapus pesan yang di-reply
 
 ### 🔄 Diperbarui
+- play2 sekarang player HTML kayak dash: play2 <judul> (alias spotify/spplay) kirim player lagu Spotify yang bisa diputar langsung di chat (cover ditanam, piringan muter, equalizer, play/pause, maju/mundur 10 detik, bar bisa ditekan), lagu dikompres dan ditanam ke player diputar pakai Web Audio. Fitur playhtml dihapus, digabung ke play2
 - Canvas me dan welcome sekarang pakai desain comic versi 2.0 yang rapi: foto profil besar di lingkaran burst, nama, nomor, bio/sapaan, detail akun/member, panel informasi WhatsApp/grup, kontak wa.me, pengaturan, dan tombol Edit Profil/Baca Aturan Grup. Welcome sekarang ambil PP dari JID nomor hasil LID mapping juga
 - Kualitas render Edit AM: preview 720x1280 30fps CRF17, final CRF16, HD CRF14 resolusi asli
 - Hasil editam bot dikirim sebagai dokumen, anti-compress WhatsApp

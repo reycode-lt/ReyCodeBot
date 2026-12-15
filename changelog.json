@@ -1,7 +1,6 @@
 {
   "1.8.0": {
     "difix": [
-      "playhtml diperbaiki: WhatsApp memblokir gambar/audio dari link luar di player HTML, jadi cover sekarang ditanam langsung dan lagu dikompres lalu ditanam ke player, diputar pakai Web Audio. UI baru: piringan cover muter, equalizer, tombol play/pause, maju/mundur 10 detik, bar bisa ditekan buat loncat",
       "Mode HD Edit AM yang sebelumnya jatuh ke preview",
       "Buffering video hasil Edit AM (streaming Range + faststart)",
       "API bot ke-block maintenance Warung Panel",
@@ -16,6 +15,7 @@
       "me canvas: foto profil sekarang diambil dari JID nomor (participantAlt/LID mapping) bukan cuma LID, nama huruf fancy/emoji dinormalkan biar nggak jadi kotak/? di canvas"
     ],
     "diperbarui": [
+      "play2 sekarang player HTML kayak dash: play2 <judul> (alias spotify/spplay) kirim player lagu Spotify yang bisa diputar langsung di chat (cover ditanam, piringan muter, equalizer, play/pause, maju/mundur 10 detik, bar bisa ditekan), lagu dikompres dan ditanam ke player diputar pakai Web Audio. Fitur playhtml dihapus, digabung ke play2",
       "Kualitas render Edit AM: preview 720x1280 30fps CRF17, final CRF16, HD CRF14 resolusi asli",
       "Hasil editam bot dikirim sebagai dokumen, anti-compress WhatsApp",
       "Waktu tunggu render bot jadi 90 menit",
@@ -34,7 +34,6 @@
     ],
     "ditambahkan": [
       "Game Speedy Dash: ketik dash (alias sonic/speedy/speeddash), game HTML lari landak bisa dimainkan langsung di chat (tombol BOOST & JUMP, kumpulin ring, hindari turret laser merah, boss tiap 50 ring, ada musik & sound, mute persisten), grup & pribadi",
-      "Play HTML: playhtml <judul> (alias play3/htmlplay) kirim player lagu Spotify HTML yang bisa diputar langsung di chat (cover, judul, artis, tombol play bawaan, kotak cari lagu lain), pakai API play2, grup & pribadi",
       "Game Dino Runner: ketik dino, game HTML Dino Runner bisa dimainkan langsung di chat (tap layar buat lompat, ada skor & best score), grup & pribadi",
       "Car Display: cardisplay <teks> bikin gambar teks amber nyala di layar display mobil (pakai \\n atau | buat ganti baris, alias cardisp, grup & pribadi)",
       "Edit AM di bot WA: editam linkpreset, lalu set1/set2 dst reply foto, render otomatis, ada editam hd/status/batal",
