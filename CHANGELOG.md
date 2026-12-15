@@ -31,7 +31,6 @@
 - MediaFire Downloader: mediafire/mf <link> download file MediaFire, file di bawah 100MB dikirim sebagai dokumen, yang lebih besar dikasih link download langsung
 
 ### 🛠️ Difix
-- play2 player HTML sekarang dikecilkan di bawah 300KB (audio Opus bitrate rendah + cover 160px): kemarin player 684KB cuma tampil teks judul di WA Business karena kegedean
 - me canvas: foto profil sekarang diambil dari JID nomor (participantAlt/LID mapping) bukan cuma LID, nama huruf fancy/emoji dinormalkan biar nggak jadi kotak/? di canvas
 - Mode HD Edit AM yang sebelumnya jatuh ke preview
 - Buffering video hasil Edit AM (streaming Range + faststart)
@@ -49,7 +48,7 @@
 - delete pesan sekarang jalan: m.quoted.key sekarang ada isinya (sebelumnya kosong jadi error Invalid media type), sendMessage { delete: m.quoted.key } menghapus pesan yang di-reply
 
 ### 🔄 Diperbarui
-- play2 sekarang player HTML kayak dash: play2 <judul> (alias spotify/spplay) kirim player lagu Spotify yang bisa diputar langsung di chat (cover ditanam, piringan muter, equalizer, play/pause, maju/mundur 10 detik, bar bisa ditekan), lagu dikompres dan ditanam ke player diputar pakai Web Audio. Fitur playhtml dihapus, digabung ke play2
+- play2 dikembalikan seperti semula: play2 <judul> (alias spotify/spplay) kirim foto cover + caption info lagu, lalu file MP3-nya (player HTML dihapus)
 - Canvas me dan welcome sekarang pakai desain comic versi 2.0 yang rapi: foto profil besar di lingkaran burst, nama, nomor, bio/sapaan, detail akun/member, panel informasi WhatsApp/grup, kontak wa.me, pengaturan, dan tombol Edit Profil/Baca Aturan Grup. Welcome sekarang ambil PP dari JID nomor hasil LID mapping juga
 - Kualitas render Edit AM: preview 720x1280 30fps CRF17, final CRF16, HD CRF14 resolusi asli
 - Hasil editam bot dikirim sebagai dokumen, anti-compress WhatsApp

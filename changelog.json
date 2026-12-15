@@ -1,7 +1,6 @@
 {
   "1.8.0": {
     "difix": [
-      "play2 player HTML sekarang dikecilkan di bawah 300KB (audio Opus bitrate rendah + cover 160px): kemarin player 684KB cuma tampil teks judul di WA Business karena kegedean",
       "Mode HD Edit AM yang sebelumnya jatuh ke preview",
       "Buffering video hasil Edit AM (streaming Range + faststart)",
       "API bot ke-block maintenance Warung Panel",
@@ -16,7 +15,7 @@
       "me canvas: foto profil sekarang diambil dari JID nomor (participantAlt/LID mapping) bukan cuma LID, nama huruf fancy/emoji dinormalkan biar nggak jadi kotak/? di canvas"
     ],
     "diperbarui": [
-      "play2 sekarang player HTML kayak dash: play2 <judul> (alias spotify/spplay) kirim player lagu Spotify yang bisa diputar langsung di chat (cover ditanam, piringan muter, equalizer, play/pause, maju/mundur 10 detik, bar bisa ditekan), lagu dikompres dan ditanam ke player diputar pakai Web Audio. Fitur playhtml dihapus, digabung ke play2",
+      "play2 dikembalikan seperti semula: play2 <judul> (alias spotify/spplay) kirim foto cover + caption info lagu, lalu file MP3-nya (player HTML dihapus)",
       "Kualitas render Edit AM: preview 720x1280 30fps CRF17, final CRF16, HD CRF14 resolusi asli",
       "Hasil editam bot dikirim sebagai dokumen, anti-compress WhatsApp",
       "Waktu tunggu render bot jadi 90 menit",
