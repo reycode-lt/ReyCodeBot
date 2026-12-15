@@ -2,6 +2,8 @@
 
 # 👑 ReyCodeBot
 
+### By Muse Agent Uploaded
+
 ### WhatsApp Bot CommonJS — jalan di Pterodactyl & Termux
 
 Bot WhatsApp serba bisa buat grup dan chat pribadi: edit video Alight Motion,
@@ -11,6 +13,7 @@ HD gambar, sound sticker, jualan panel, nokos, sampai penjaga grup otomatis.
 ![Node](https://img.shields.io/badge/Node.js-%3E%3D18-339933?style=for-the-badge&logo=node.js&logoColor=white)
 ![Baileys](https://img.shields.io/badge/Baileys-ReyCodeBaileys-purple?style=for-the-badge)
 ![Platform](https://img.shields.io/badge/Pterodactyl%20%26%20Termux-ready-orange?style=for-the-badge)
+![License: MIT](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)
 
 **By [ReyCodeDGTL](https://github.com/reycode-lt)** 🤍
 
@@ -134,6 +137,13 @@ npm start
 ```
 
 Session WhatsApp tetap aman selama folder `session/` nggak dihapus.
+
+---
+
+## 📄 Lisensi
+
+Bot ini dirilis di bawah lisensi [MIT](LICENSE) — bebas dipakai, diubah, dan
+dibagikan, asalkan copyright ReyCodeDGTL / Monika tetap dicantumkan.
 
 ---
 
