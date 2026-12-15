@@ -143,6 +143,7 @@ module.exports = {
                         : await fetchChannelMetadata(sock, "jid", jidMatch[1]);
                     if (linkMatch) fallback = { invite: linkMatch[1] };
                 } catch (err) {
+                    console.error("[CEKIDCH]", err?.message || err);
                     await m.react("❌").catch(() => {});
                     return m.reply(
                         `❌ Saluran tidak ditemukan sayang. Pastikan link-nya benar dan salurannya masih aktif ya.\n` +
