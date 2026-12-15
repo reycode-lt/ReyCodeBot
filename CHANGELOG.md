@@ -16,6 +16,8 @@
 
 - Jadibot dari Warung Panel: buka menu Jadibot di web, isi nomor WA, kode pairing muncul di web, ada status aktif dan tombol stop (satu akun satu jadibot)
 
+- Stiker Brat: brat <teks> stiker teks gaya album Brat (putih, teks hitam), bratvid <teks> versi animasi mengetik, bisa di grup & chat pribadi, maks 100 karakter
+
 ### 🛠️ Difix
 - Mode HD Edit AM yang sebelumnya jatuh ke preview
 - Buffering video hasil Edit AM (streaming Range + faststart)
