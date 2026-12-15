@@ -3,6 +3,7 @@
 ## v1.8.0
 
 ### 🆕 Ditambahkan
+- Game Dino Runner: ketik dino, game HTML Dino Runner bisa dimainkan langsung di chat (tap layar buat lompat, ada skor & best score), grup & pribadi
 - Car Display: cardisplay <teks> bikin gambar teks amber nyala di layar display mobil (pakai \n atau | buat ganti baris, alias cardisp, grup & pribadi)
 - Command blockcmd/unblockcmd/listblockcmd khusus owner: blokir command bot biar tidak bisa dipakai (bisa banyak sekaligus, tersimpan di database, blockcmd sendiri tidak bisa diblokir biar tidak terkunci)
 - Command del/delete/hapus: reply pesan lalu ketik del buat menghapusnya, atau react 🗑️/♻️ pada pesan (khusus owner/admin grup, di grup bot harus admin buat menghapus pesan member)

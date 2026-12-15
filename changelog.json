@@ -32,6 +32,7 @@
       "Canvas me dan welcome sekarang pakai desain comic versi 2.0 yang rapi: foto profil besar di lingkaran burst, nama, nomor, bio/sapaan, detail akun/member, panel informasi WhatsApp/grup, kontak wa.me, pengaturan, dan tombol Edit Profil/Baca Aturan Grup. Welcome sekarang ambil PP dari JID nomor hasil LID mapping juga"
     ],
     "ditambahkan": [
+      "Game Dino Runner: ketik dino, game HTML Dino Runner bisa dimainkan langsung di chat (tap layar buat lompat, ada skor & best score), grup & pribadi",
       "Car Display: cardisplay <teks> bikin gambar teks amber nyala di layar display mobil (pakai \\n atau | buat ganti baris, alias cardisp, grup & pribadi)",
       "Edit AM di bot WA: editam linkpreset, lalu set1/set2 dst reply foto, render otomatis, ada editam hd/status/batal",
       "Edit AM sekarang bisa di grup juga, bukan cuma chat pribadi (sesi per orang per chat, set1 di grup reply foto sendiri)",
