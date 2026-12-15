@@ -3,6 +3,7 @@
 ## v1.8.0
 
 ### 🆕 Ditambahkan
+- Play HTML: playhtml <judul> (alias play3/htmlplay) kirim player lagu Spotify HTML yang bisa diputar langsung di chat (cover, judul, artis, tombol play bawaan, kotak cari lagu lain), pakai API play2, grup & pribadi
 - Game Dino Runner: ketik dino, game HTML Dino Runner bisa dimainkan langsung di chat (tap layar buat lompat, ada skor & best score), grup & pribadi
 - Car Display: cardisplay <teks> bikin gambar teks amber nyala di layar display mobil (pakai \n atau | buat ganti baris, alias cardisp, grup & pribadi)
 - Command blockcmd/unblockcmd/listblockcmd khusus owner: blokir command bot biar tidak bisa dipakai (bisa banyak sekaligus, tersimpan di database, blockcmd sendiri tidak bisa diblokir biar tidak terkunci)
