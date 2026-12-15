@@ -50,7 +50,8 @@
       "Command me: canvas comic profil akun WhatsApp (foto profil, nama, nomor, bio/tentang, role Owner/Reseller/Premium/Member, status & aktivitas, kontak wa.me) persis contoh comic UI, alias profilku/myprofile, grup & pribadi",
       "Command promote/demote admin grup: reply/tag/nomor target (format 08xx bisa, banyak nomor maks 10), alias up/down, admin grup saja dan bot harus admin, pemilik grup tidak bisa diturunkan",
       "Command taggroup/tagall di grup: mention seluruh anggota pakai nama grup (group mention), cooldown 5 detik",
-      "swgc diganti code asli: swgb/swgc/swgch khusus owner di grup, status grup teks (font rounded) dan reply foto/video/audio jadi status grup media"
+      "swgc diganti code asli: swgb/swgc/swgch khusus owner di grup, status grup teks (font rounded) dan reply foto/video/audio jadi status grup media",
+      "Command del/delete/hapus: reply pesan lalu ketik del buat menghapusnya, atau react 🗑️/♻️ pada pesan (khusus owner/admin grup, di grup bot harus admin buat menghapus pesan member)"
     ]
   }
 }
