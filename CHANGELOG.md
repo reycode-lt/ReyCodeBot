@@ -31,6 +31,7 @@
 - MediaFire Downloader: mediafire/mf <link> download file MediaFire, file di bawah 100MB dikirim sebagai dokumen, yang lebih besar dikasih link download langsung
 
 ### 🛠️ Difix
+- playhtml diperbaiki: WhatsApp memblokir gambar/audio dari link luar di player HTML, jadi cover sekarang ditanam langsung dan lagu dikompres lalu ditanam ke player, diputar pakai Web Audio. UI baru: piringan cover muter, equalizer, tombol play/pause, maju/mundur 10 detik, bar bisa ditekan buat loncat
 - me canvas: foto profil sekarang diambil dari JID nomor (participantAlt/LID mapping) bukan cuma LID, nama huruf fancy/emoji dinormalkan biar nggak jadi kotak/? di canvas
 - Mode HD Edit AM yang sebelumnya jatuh ke preview
 - Buffering video hasil Edit AM (streaming Range + faststart)
