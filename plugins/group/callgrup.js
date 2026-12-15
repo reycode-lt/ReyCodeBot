@@ -65,7 +65,8 @@ module.exports = {
             const callId = activeCalls.get(m.chat);
             if (!callId) return m.reply("ℹ️ Tidak ada obrolan suara dari bot yang tercatat di grup ini.");
             try {
-                await sendStanza(sock, buildTerminateStanza(m.chat, creatorJid, callId, crypto.randomBytes(8).toString("hex")));
+                if (typeof sock.stopGroupVoiceChat === "function") await sock.stopGroupVoiceChat(m.chat);
+                else await sendStanza(sock, buildTerminateStanza(m.chat, creatorJid, callId, crypto.randomBytes(8).toString("hex")));
                 activeCalls.delete(m.chat);
                 return m.reply("📴 Sinyal berhenti obrolan suara sudah dikirim.");
             } catch (err) {
@@ -75,10 +76,14 @@ module.exports = {
         const now = Date.now();
         if (now - (cooldown.get(m.chat) || 0) < 30000) return m.reply("⏳ Tunggu sebentar, obrolan suara baru saja dicoba di grup ini.");
         cooldown.set(m.chat, now);
-        const callId = crypto.randomBytes(16).toString("hex").toUpperCase();
-        const stanzaId = crypto.randomBytes(8).toString("hex");
         try {
-            await sendStanza(sock, buildVoiceChatStanza(m.chat, creatorJid, callId, stanzaId));
+            let callId;
+            if (typeof sock.startGroupVoiceChat === "function") {
+                callId = await sock.startGroupVoiceChat(m.chat);
+            } else {
+                callId = crypto.randomBytes(16).toString("hex").toUpperCase();
+                await sendStanza(sock, buildVoiceChatStanza(m.chat, creatorJid, callId, crypto.randomBytes(8).toString("hex")));
+            }
             activeCalls.set(m.chat, callId);
             return m.reply(
                 "🎙️ *Sinyal obrolan suara grup sudah dikirim*\n\n" +
