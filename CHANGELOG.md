@@ -13,6 +13,7 @@
 - Fake FF Lobby: fakeff solo/duo/squad4/squad5 Nama1|Nama2 (tambah nomor lobby di belakang, tanpa nomor = random), bisa di grup & chat pribadi
 - Welcome Canvas grup: member baru masuk disambut gambar canvas manga (foto profil, nama, nama grup, member ke berapa) sambil di-tag, aktifin pakai welcome on (admin grup), welcome off/status/tes
 - Command accall/accallmember di grup: setujui permintaan masuk yang tertahan, accall = semua, accall 5 = 5 orang pertama (admin grup, bot harus admin)
+- Command callgrup/obrolan di grup (admin): kirim sinyal obrolan suara grup (voice chat) langsung ke WhatsApp, callgrup stop buat sinyal berhenti. Catatan: Baileys belum punya mesin panggilan resmi, WhatsApp bisa menolak sinyalnya
 
 ### 🛠️ Difix
 - Mode HD Edit AM yang sebelumnya jatuh ke preview
