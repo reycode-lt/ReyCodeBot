@@ -12,6 +12,7 @@ const {
     extractImageThumb
 } = require("@whiskeysockets/baileys");
 const { addExif, getFfmpegPath } = require("../../lib/webp");
+const audioCache = require("../../lib/audiosticker");
 
 const CUSTOM_AUDIO_SYM = Symbol("customAudioMessage");
 const CUSTOM_AUDIO_STICKER_SYM = Symbol("customAudioStickerMessage");
@@ -21,6 +22,58 @@ const MAX_NAME = 30;
 const processingSenders = new Set();
 const cooldownUntil = new Map();
 let fontLoaded = false;
+const SESSION_DIR = path.join(__dirname, "..", "..", "database", "swm-session");
+const SESSION_TTL_MS = 5 * 60 * 1000;
+
+function sessionBase(m) {
+    const key = crypto.createHash("sha256").update(String(m.senderNumber || m.sender || "") + "|" + String(m.chat || "")).digest("hex").slice(0, 32);
+    return path.join(SESSION_DIR, key);
+}
+function saveSession(m, visualBuffer, name, isAnimated) {
+    fs.mkdirSync(SESSION_DIR, { recursive: true });
+    const base = sessionBase(m);
+    fs.writeFileSync(base + ".bin", visualBuffer);
+    fs.writeFileSync(base + ".json", JSON.stringify({ name, isAnimated: Boolean(isAnimated), expiresAt: Date.now() + SESSION_TTL_MS }), "utf8");
+}
+function loadSession(m) {
+    const base = sessionBase(m);
+    try {
+        const meta = JSON.parse(fs.readFileSync(base + ".json", "utf8"));
+        if (!meta.expiresAt || Date.now() > meta.expiresAt) { clearSession(m); return null; }
+        const visualBuffer = fs.readFileSync(base + ".bin");
+        if (!visualBuffer.length) return null;
+        return { ...meta, visualBuffer };
+    } catch { return null; }
+}
+function clearSession(m) {
+    const base = sessionBase(m);
+    try { if (fs.existsSync(base + ".bin")) fs.unlinkSync(base + ".bin"); } catch {}
+    try { if (fs.existsSync(base + ".json")) fs.unlinkSync(base + ".json"); } catch {}
+}
+function isAudioMessage(m) {
+    if (m.isAudio) return true;
+    if (!m.isDocument) return false;
+    const mime = String(m.msg?.mimetype || "").toLowerCase();
+    const fileName = String(m.msg?.fileName || "").toLowerCase();
+    return mime.startsWith("audio/") || /\.(mp3|ogg|opus|wav|m4a|aac|flac)$/.test(fileName);
+}
+async function cacheIncomingAudioSticker(sock, m) {
+    try {
+        const roots = [m.raw?.message, m.message];
+        for (const root of roots) {
+            if (!root || typeof root !== "object") continue;
+            const sticker = deepFind(root, "stickerMessage");
+            const audio = deepFind(root, "audioMessage");
+            if (!sticker || !audio) continue;
+            const keys = audioCache.stickerKeys(sticker);
+            if (m.id) keys.push(audioCache.hashKey(Buffer.from(String(m.id), "utf8")));
+            if (audioCache.loadAudio(keys)) return;
+            const buf = await downloadMedia(sock, audio, "audio", m);
+            if (buf && buf.length) audioCache.saveAudio(keys, buf);
+            return;
+        }
+    } catch {}
+}
 
 function patchAudioStickerProto() {
     if (!proto?.Message || !proto?.StickerMessage || !proto?.AudioMessage) return;
@@ -370,6 +423,7 @@ async function sendAudioSticker(sock, m, stickerBuffer, isAnimated, rawAudioBuff
         };
         stickerMsg.audioMessage = audioMsg;
     }
+    audioCache.saveAudio([audioCache.bufferKey(stickerBuffer), ...audioCache.stickerKeys(stickerMsg)], opusAudioBuffer);
     const messageId = typeof generateMessageIDV2 === "function" ? generateMessageIDV2(sock.user?.id) : undefined;
     await sock.relayMessage(
         m.chat,
@@ -387,8 +441,53 @@ module.exports = {
     category: "Sticker",
     description: "Kasih watermark nama ke stiker. Reply stiker + swm <nama>, stiker beraudio suaranya tetap ikut",
 
+    async before(sock, m) {
+        cacheIncomingAudioSticker(sock, m);
+        if (!isAudioMessage(m)) return false;
+        const session = loadSession(m);
+        if (!session) return false;
+        clearSession(m);
+        try {
+            await m.react("⏳");
+            const rawAudioBuffer = await downloadMedia(sock, deepFind(m.raw?.message || m.message || {}, "audioMessage") || m.msg, "audio", m);
+            if (!rawAudioBuffer || !rawAudioBuffer.length) throw new Error("Audionya gagal diunduh, coba kirim ulang ya.");
+            const { buffer, isAnimated } = await applyWatermark(session.visualBuffer, session.name, session.isAnimated);
+            const finalBuffer = await addExif(buffer, session.name, global.ownerName || "ReyCodeDGTL", ["✨"]);
+            await sendAudioSticker(sock, m, finalBuffer, isAnimated, rawAudioBuffer, session.name);
+            await m.react("✅");
+        } catch (err) {
+            console.error("[SWM SESSION ERROR]", err);
+            await m.react("❌");
+            await m.reply(`❌ Gagal kasih watermark:\n${err.message || String(err)}`);
+        }
+        return true;
+    },
+
     async run(sock, m, { text, prefix, command }) {
         const name = String(text || "").trim().replace(/\s+/g, " ");
+        const lowerName = name.toLowerCase();
+        if (lowerName === "batal" && loadSession(m)) {
+            clearSession(m);
+            return m.reply("Oke sayang, watermark-nya dibatalin 🤍");
+        }
+        if (lowerName === "polos") {
+            const session = loadSession(m);
+            if (session) {
+                clearSession(m);
+                try {
+                    await m.react("⏳");
+                    const { buffer } = await applyWatermark(session.visualBuffer, session.name, session.isAnimated);
+                    const finalBuffer = await addExif(buffer, session.name, global.ownerName || "ReyCodeDGTL", ["✨"]);
+                    await sock.sendMessage(m.chat, { sticker: finalBuffer }, { quoted: m.raw });
+                    await m.react("✅");
+                } catch (err) {
+                    console.error("[SWM POLOS ERROR]", err);
+                    await m.react("❌");
+                    return m.reply(`❌ Gagal kasih watermark:\n${err.message || String(err)}`);
+                }
+                return;
+            }
+        }
         const target = m.quoted || m;
         const { sticker, image, audio } = extractMedia(target);
         const isStickerTarget = Boolean(sticker || target.isSticker);
@@ -427,6 +526,25 @@ module.exports = {
                 if (!rawAudioBuffer || !rawAudioBuffer.length) {
                     throw new Error("Stikernya beraudio, tapi suaranya gagal diunduh. Coba kirim ulang stikernya lalu reply lagi ya.");
                 }
+                audioCache.saveAudio([...audioCache.stickerKeys(sticker), audioCache.bufferKey(visualBuffer)], rawAudioBuffer);
+            }
+            if (!rawAudioBuffer && sticker) {
+                const lookupKeys = [
+                    ...audioCache.stickerKeys(sticker),
+                    audioCache.bufferKey(visualBuffer)
+                ];
+                if (target.id) lookupKeys.push(audioCache.hashKey(Buffer.from(String(target.id), "utf8")));
+                rawAudioBuffer = audioCache.loadAudio(lookupKeys);
+            }
+            if (!rawAudioBuffer && sticker) {
+                saveSession(m, visualBuffer, name, Boolean(sticker?.isAnimated || target.msg?.isAnimated));
+                await m.react("🎵");
+                return m.reply(
+                    `🎵 *Suaranya nggak kebawa pas di-reply sayang*\n\n` +
+                    `WhatsApp cuma ngirim gambar stikernya ke bot, audionya dibuang.\n` +
+                    `Kalau stiker ini beraudio, kirim audionya sekarang ya (VN/file audio biasa, nggak perlu reply), nanti mama gabungin sama watermark *${name}*.\n\n` +
+                    `Kalau stiker biasa, ketik *${prefix + command} polos* aja. Batal: *${prefix + command} batal*`
+                );
             }
             const animatedHint = Boolean(sticker?.isAnimated || target.msg?.isAnimated);
             const { buffer, isAnimated } = await applyWatermark(visualBuffer, name, animatedHint);
@@ -446,5 +564,6 @@ module.exports = {
             cooldownUntil.set(sender, Date.now() + 8000);
         }
     },
-    _test: { extractMedia, applyWatermark, makeWatermarkOverlay, checkIsAnimatedWebp }
+    _test: { extractMedia, applyWatermark, makeWatermarkOverlay, checkIsAnimatedWebp, saveSession, loadSession, clearSession }
 };
+

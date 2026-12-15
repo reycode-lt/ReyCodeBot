@@ -14,6 +14,7 @@ const {
     extractImageThumb
 } = require("@whiskeysockets/baileys");
 const { writeExifImg, writeExifVid, addExif, getFfmpegPath } = require("../../lib/webp");
+const audioCache = require("../../lib/audiosticker");
 
 const CUSTOM_AUDIO_SYM = Symbol("customAudioMessage");
 const CUSTOM_AUDIO_STICKER_SYM = Symbol("customAudioStickerMessage");
@@ -432,6 +433,7 @@ async function createSoundSticker(sock, m, { visualBuffer, visualKind, isAnimate
         };
         stickerMsg.audioMessage = audioMsg;
     }
+    audioCache.saveAudio([audioCache.bufferKey(stickerWebpBuffer), ...audioCache.stickerKeys(stickerMsg)], opusAudioBuffer);
     const messageId = typeof generateMessageIDV2 === "function" ? generateMessageIDV2(sock.user?.id) : undefined;
     await sock.relayMessage(
         m.chat,
@@ -566,3 +568,4 @@ module.exports = {
         });
     }
 };
+
