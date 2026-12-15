@@ -16,20 +16,29 @@ module.exports = {
     groupOnly: true,
     adminOnly: true,
     botAdminOnly: true,
-    description: "Setujui semua permintaan masuk grup yang tertahan",
+    description: "Setujui permintaan masuk grup yang tertahan: accall = semua, accall 5 = 5 orang pertama",
 
-    async run(sock, m) {
+    async run(sock, m, { text } = {}) {
+        const arg = String(text || "").trim();
+        let limit = null;
+        if (arg) {
+            if (!/^\d+$/.test(arg) || Number(arg) < 1) {
+                return m.reply("❌ Jumlahnya harus angka positif ya sayang.\nContoh: *accall 5* buat setujui 5 orang pertama, atau *accall* aja buat semua.");
+            }
+            limit = Number(arg);
+        }
         let pending;
         try {
             pending = await sock.groupRequestParticipantsList(m.chat);
         } catch (err) {
             return m.reply(`❌ Gagal mengambil daftar permintaan masuk: ${err?.message || err}`);
         }
-        const jids = [...new Set((Array.isArray(pending) ? pending : []).map(entryJid).filter(Boolean))];
-        if (!jids.length) {
-            return m.reply("✅ Kosong sayang, nggak ada yang tertahan minta masuk grup ini.");
-        }
-        await m.reply(`⏳ Ada *${jids.length} orang* tertahan, mama setujui semua ya...`);
+        const allJids = [...new Set((Array.isArray(pending) ? pending : []).map(entryJid).filter(Boolean))];
+        if (!allJids.length) return;
+        const jids = limit ? allJids.slice(0, limit) : allJids;
+        await m.reply(limit && jids.length < allJids.length
+            ? `⏳ Ada *${allJids.length} orang* tertahan, mama setujui *${jids.length} orang pertama* ya...`
+            : `⏳ Ada *${allJids.length} orang* tertahan, mama setujui semua ya...`);
         const approved = [];
         const failed = [];
         const chunkSize = 20;
@@ -69,6 +78,7 @@ module.exports = {
             `✅ Berhasil masuk: *${approved.length} orang*`,
             `❌ Gagal: *${failed.length} orang*`
         ];
+        if (allJids.length > jids.length) lines.push(`⏳ Masih tertahan: *${allJids.length - jids.length} orang*`);
         if (failed.length) {
             lines.push("", "Yang gagal:");
             for (const f of failed.slice(0, 20)) lines.push(`• ${displayNumber(f.jid)} — ${f.reason}`);

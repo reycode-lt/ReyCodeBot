@@ -11,7 +11,8 @@
       "Kualitas render Edit AM: preview 720x1280 30fps CRF17, final CRF16, HD CRF14 resolusi asli",
       "Hasil editam bot dikirim sebagai dokumen, anti-compress WhatsApp",
       "Waktu tunggu render bot jadi 90 menit",
-      "Fitur swm (sticker watermark) dihapus"
+      "Fitur swm (sticker watermark) dihapus",
+      "accall sekarang diam kalau nggak ada yang tertahan, laporan cuma muncul kalau ada permintaan masuk"
     ],
     "ditambahkan": [
       "Edit AM di bot WA: editam linkpreset, lalu set1/set2 dst reply foto, render otomatis, ada editam hd/status/batal",
@@ -21,7 +22,7 @@
       "Notifikasi update sekarang berisi daftar perubahan",
       "HD gambar di bot: reply foto + hd (atau caption hd), bisa di chat pribadi & grup, hasil dikirim sebagai dokumen anti-compress",
       "Saudio flow baru: reply foto/stiker + saudio, bot minta audionya, lalu kirim voice note/file audio biasa tanpa reply (sesi 5 menit, saudio batal buat batalin)",
-      "Command accall/accallmember di grup: setujui semua permintaan masuk yang tertahan sekaligus (admin grup, bot harus admin)"
+      "Command accall/accallmember di grup: setujui permintaan masuk yang tertahan, accall = semua, accall 5 = 5 orang pertama (admin grup, bot harus admin)"
     ]
   }
 }

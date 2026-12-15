@@ -10,7 +10,7 @@
 - Notifikasi update sekarang berisi daftar perubahan
 - HD gambar di bot: reply foto + hd (atau caption hd), bisa di chat pribadi & grup, hasil dikirim sebagai dokumen anti-compress
 
-- Command accall/accallmember di grup: setujui semua permintaan masuk yang tertahan sekaligus (admin grup, bot harus admin)
+- Command accall/accallmember di grup: setujui permintaan masuk yang tertahan, accall = semua, accall 5 = 5 orang pertama (admin grup, bot harus admin)
 
 ### 🛠️ Difix
 - Mode HD Edit AM yang sebelumnya jatuh ke preview
@@ -25,3 +25,4 @@
 - Waktu tunggu render bot jadi 90 menit
 - Saudio flow baru: reply foto/stiker + saudio, bot minta audionya, lalu kirim voice note/file audio biasa tanpa reply (sesi 5 menit, saudio batal buat batalin)
 - Fitur swm (sticker watermark) dihapus
+- accall sekarang diam kalau nggak ada yang tertahan, laporan cuma muncul kalau ada permintaan masuk
