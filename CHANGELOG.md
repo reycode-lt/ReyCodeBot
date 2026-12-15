@@ -17,7 +17,6 @@
 - Jadibot dari Warung Panel: buka menu Jadibot di web, isi nomor WA, kode pairing muncul di web, ada status aktif dan tombol stop (satu akun satu jadibot)
 
 - Stiker Brat: brat <teks> stiker teks gaya album Brat (putih, teks hitam), bratvid <teks> versi animasi mengetik, bisa di grup & chat pribadi, maks 100 karakter
-- Stiker Quote: reply pesan + quote (atau q, atau quote <teks>), jadi stiker bubble ada nama pengirim, foto profil, dan emoji warna
 - brat dan bratvid sekarang support emoji warna (😖🔥🤍 tampil berwarna, bukan kotak kosong)
 
 ### 🛠️ Difix
@@ -44,3 +43,4 @@
 - Ping sekarang pakai canvas manga (PING, latency, uptime, bar CPU/RAM/Disk) dengan caption teks SERVER REAL-TIME MONITOR lengkap: latency & uptime, spesifikasi host, CPU, RAM & swap, process bot, storage, network, aktivitas sistem
 - Fitur callgrup/obrolan suara grup dihapus
 - Stiker brat/bratvid diperbaiki: teks sekarang tebal (bold + outline) dan nempel kiri atas kayak album Brat, nggak lagi tipis di tengah
+- Fitur stiker quote dihapus
