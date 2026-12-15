@@ -4,7 +4,7 @@ function detectGroupStatus(m) {
     if (!m) return false;
     if (m.raw?.isGroupStatus === true || m.isGroupStatus === true) return true;
     try {
-        const baileys = require("reycode-baileys");
+        const baileys = require("@whiskeysockets/baileys");
         if (typeof baileys.isGroupStatusMessage === "function" && baileys.isGroupStatusMessage(m.raw || m)) return true;
     } catch {}
     if (m.mtype === "groupStatusMessageV2" || m.mtype === "groupStatusMessage") return true;

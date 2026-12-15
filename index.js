@@ -3,7 +3,7 @@ const { verifyIntegrity } = require("./system/security");
 
 // Validasi integritas sebelum memuat Baileys & sistem bot
 verifyIntegrity({
-    expectedAliasSpec: "npm:reycode-baileys",
+    expectedAliasSpec: "github:reycode-lt/ReyCodeBaileys",
     expectedRealPkgName: "reycode-baileys",
     strictExit: true
 });
@@ -222,7 +222,7 @@ async function startBot() {
     try {
         // Re-validasi setiap kali sesi dimulai / reconnect
         verifyIntegrity({
-            expectedAliasSpec: "npm:reycode-baileys",
+            expectedAliasSpec: "github:reycode-lt/ReyCodeBaileys",
             expectedRealPkgName: "reycode-baileys",
             strictExit: true
         });

@@ -39,7 +39,7 @@ function generateLockManifest(extraFiles = []) {
 
 function verifyIntegrity(options = {}) {
     const {
-        expectedAliasSpec = "npm:reycode-baileys",
+        expectedAliasSpec = "github:reycode-lt/ReyCodeBaileys",
         expectedRealPkgName = "reycode-baileys",
         strictExit = true
     } = options;
