@@ -22,6 +22,7 @@
 - MediaFire Downloader: mediafire/mf <link> download file MediaFire, file di bawah 100MB dikirim sebagai dokumen, yang lebih besar dikasih link download langsung
 
 ### 🛠️ Difix
+- me canvas: foto profil sekarang diambil dari JID nomor (participantAlt/LID mapping) bukan cuma LID, nama huruf fancy/emoji dinormalkan biar nggak jadi kotak/? di canvas
 - Mode HD Edit AM yang sebelumnya jatuh ke preview
 - Buffering video hasil Edit AM (streaming Range + faststart)
 - API bot ke-block maintenance Warung Panel
