@@ -5,6 +5,8 @@ const crypto = require("crypto");
 const { execFile } = require("child_process");
 
 const SIZE = 512;
+const PAD = 36;
+const FONT = '"Arial Narrow", "DejaVu Sans Condensed", "DejaVu Sans", sans-serif';
 const MAX_TEXT = 100;
 const COOLDOWN_MS = 5000;
 const cooldownUntil = new Map();
@@ -36,11 +38,11 @@ function wrapText(ctx, text, maxWidth) {
 }
 
 function fitText(ctx, text) {
-    const maxWidth = SIZE - 64;
-    const maxHeight = SIZE - 64;
-    let size = 120;
+    const maxWidth = SIZE - PAD * 2;
+    const maxHeight = SIZE - PAD * 2;
+    let size = 160;
     while (size > 24) {
-        ctx.font = `${size}px "Arial Narrow", "DejaVu Sans Condensed", "DejaVu Sans", sans-serif`;
+        ctx.font = `800 ${size}px ${FONT}`;
         const lines = wrapText(ctx, text, maxWidth);
         const lineHeight = size * 1.08;
         const widest = Math.max(...lines.map((l) => ctx.measureText(l).width));
@@ -49,7 +51,7 @@ function fitText(ctx, text) {
         }
         size -= 4;
     }
-    ctx.font = `24px "Arial Narrow", "DejaVu Sans Condensed", "DejaVu Sans", sans-serif`;
+    ctx.font = `800 24px ${FONT}`;
     return { size: 24, lines: wrapText(ctx, text, maxWidth), lineHeight: 26 };
 }
 
@@ -60,14 +62,18 @@ function renderFrame(text, fullText) {
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, SIZE, SIZE);
     const fit = fitText(ctx, fullText || text);
-    ctx.font = `${fit.size}px "Arial Narrow", "DejaVu Sans Condensed", "DejaVu Sans", sans-serif`;
+    ctx.font = `800 ${fit.size}px ${FONT}`;
     ctx.fillStyle = "#000000";
     ctx.textBaseline = "top";
-    const lines = wrapText(ctx, text, SIZE - 64);
-    const totalHeight = lines.length * fit.lineHeight;
-    let y = Math.max(32, (SIZE - totalHeight) / 2);
+    const lines = wrapText(ctx, text, SIZE - PAD * 2);
+    ctx.textAlign = "left";
+    ctx.strokeStyle = "#000000";
+    ctx.lineWidth = Math.max(2, fit.size * 0.045);
+    ctx.lineJoin = "round";
+    let y = PAD;
     for (const line of lines) {
-        ctx.fillText(line, 32, y);
+        ctx.strokeText(line, PAD, y);
+        ctx.fillText(line, PAD, y);
         y += fit.lineHeight;
     }
     return canvas.toBuffer("image/png");

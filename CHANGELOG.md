@@ -41,3 +41,4 @@
 - Fake FF flow baru: ketik fakeff, pilih Solo/Duo/Squad4/Squad5 dari single-select, lalu kirim nama biasa tanpa reply (sesi 2 menit, batal buat batalin, cara langsung fakeff duo Nama1|Nama2 tetap bisa)
 - Ping sekarang pakai canvas manga (PING, latency, uptime, bar CPU/RAM/Disk) dengan caption teks SERVER REAL-TIME MONITOR lengkap: latency & uptime, spesifikasi host, CPU, RAM & swap, process bot, storage, network, aktivitas sistem
 - Fitur callgrup/obrolan suara grup dihapus
+- Stiker brat/bratvid diperbaiki: teks sekarang tebal (bold + outline) dan nempel kiri atas kayak album Brat, nggak lagi tipis di tengah
