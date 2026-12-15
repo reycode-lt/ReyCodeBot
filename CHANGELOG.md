@@ -8,6 +8,7 @@
 - Progres render persen, pesannya di-edit terus
 - Command add nomor ke grup: add 628xx (format 08xx bisa, banyak nomor sekaligus, privasi dikunci = link undangan otomatis terkirim)
 - Notifikasi update sekarang berisi daftar perubahan
+- HD gambar di bot: reply foto + hd (atau caption hd), bisa di chat pribadi & grup, hasil dikirim sebagai dokumen anti-compress
 
 ### 🛠️ Difix
 - Mode HD Edit AM yang sebelumnya jatuh ke preview
