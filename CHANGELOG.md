@@ -26,7 +26,7 @@
 - cekidch beneran jalan: kunci data saluran di Baileys fork salah nama (XWAPaths), sekarang metadata saluran kebaca
 
 - Jadibot sekarang bangun lagi sendiri habis bot restart, nggak perlu pairing ulang
-- rvo (read view once) diperbaiki beneran: view once dari WA datang tanpa URL media, sekarang bot minta reupload ke HP pengirim dulu lalu mengunduh dan menyimpannya (gambar/video/audio), jadi reply rvo bisa membuka view once baru di grup maupun chat pribadi
+- rvo: ketahuan akar masalahnya, WhatsApp sekarang menahan media view once dari bot perangkat web (mediaKey dan URL kosong, isinya nggak pernah sampai ke bot). Bot sekarang mendeteksi view once yang ditahan dan kasih pesan jujur (kirim ulang nggak membantu), mencatat stub view once di log, dan langsung menyimpan view once yang payload-nya benar-benar sampai. Biar rvo jalan lagi bot perlu pairing ulang sebagai perangkat Android
 
 ### 🔄 Diperbarui
 - Kualitas render Edit AM: preview 720x1280 30fps CRF17, final CRF16, HD CRF14 resolusi asli
