@@ -107,37 +107,97 @@ function unwrapQuotedMessage(quoted) {
     return msg || {};
 }
 
-async function downloadViewOnceBuffer(sock, quoted, innerMsg) {
-    if (typeof quoted?.download === "function") {
-        try {
-            const buf = await quoted.download();
-            if (Buffer.isBuffer(buf) && buf.length > 0) return buf;
-        } catch {}
-    }
+function logRvo(line) {
+    try {
+        ensureCacheDir();
+        fs.appendFileSync(
+            path.join(CACHE_DIR, "rvo.log"),
+            `${new Date().toISOString()} ${line}\n`,
+            "utf8"
+        );
+    } catch {}
+    console.log("[RVO]", line);
+}
 
+function withTimeout(promise, ms, label) {
+    let timer;
+    return Promise.race([
+        promise,
+        new Promise((_, reject) => {
+            timer = setTimeout(() => reject(new Error(`${label} timeout ${ms}ms`)), ms);
+            if (timer.unref) timer.unref();
+        })
+    ]).finally(() => clearTimeout(timer));
+}
+
+async function streamToBuffer(stream) {
+    const chunks = [];
+    for await (const chunk of stream) chunks.push(chunk);
+    return Buffer.concat(chunks);
+}
+
+function mediaEntry(innerMsg) {
     const mediaMap = [
         { prop: innerMsg?.imageMessage, type: "image" },
         { prop: innerMsg?.videoMessage, type: "video" },
         { prop: innerMsg?.audioMessage, type: "audio" },
         { prop: innerMsg?.documentMessage, type: "document" }
     ];
+    return mediaMap.find((item) => item.prop) || null;
+}
 
-    for (const item of mediaMap) {
-        if (item.prop && (item.prop.directPath || item.prop.url) && item.prop.mediaKey) {
-            try {
-                const stream = await downloadContentFromMessage(item.prop, item.type);
-                const chunks = [];
-                for await (const chunk of stream) chunks.push(chunk);
-                const buf = Buffer.concat(chunks);
-                if (buf.length > 0) return buf;
-            } catch {}
+async function downloadWithRetry(sock, rawMsg, innerMsg, downloader = downloadContentFromMessage) {
+    const entry = mediaEntry(innerMsg);
+    if (!entry) throw new Error("Pesan ini tidak mengandung media.");
+    const { prop, type } = entry;
+
+    if ((prop.directPath || prop.url) && prop.mediaKey) {
+        try {
+            const buf = await streamToBuffer(await downloader(prop, type));
+            if (buf.length > 0) return buf;
+        } catch (e) {
+            logRvo(`download langsung gagal id=${rawMsg?.key?.id || "?"} err=${e.message || e}`);
         }
     }
 
+    if (typeof sock?.updateMediaMessage === "function" && rawMsg?.key?.id && prop.mediaKey) {
+        logRvo(
+            `minta reupload id=${rawMsg.key.id} chat=${rawMsg.key.remoteJid || "?"} ` +
+            `url=${prop.url ? "ada" : "kosong"} directPath=${prop.directPath ? "ada" : "kosong"}`
+        );
+        const updated = await withTimeout(
+            sock.updateMediaMessage(rawMsg),
+            30000,
+            "Media reupload"
+        );
+        const updatedEntry = mediaEntry(unwrapQuotedMessage(updated)) || entry;
+        const updatedProp = updatedEntry.prop;
+        if ((updatedProp.directPath || updatedProp.url) && updatedProp.mediaKey) {
+            const buf = await streamToBuffer(await downloader(updatedProp, updatedEntry.type));
+            if (buf.length > 0) return buf;
+        }
+        throw new Error("Reupload media tidak memberi URL baru");
+    }
+
+    throw new Error("No valid media URL or directPath present in message");
+}
+
+async function downloadViewOnceBuffer(sock, quoted, innerMsg, chat) {
     const realMsg = quoted?.raw || {
-        key: quoted?.key || {},
+        key: {
+            remoteJid: chat || quoted?.chat || "",
+            id: quoted?.id || "",
+            participant: quoted?.sender || undefined,
+            fromMe: Boolean(quoted?.fromMe)
+        },
         message: quoted?.message || innerMsg || {}
     };
+    try {
+        return await downloadWithRetry(sock, realMsg, innerMsg);
+    } catch (e) {
+        logRvo(`downloadWithRetry gagal id=${realMsg.key?.id || "?"} err=${e.message || e}`);
+    }
+
     const buf = await downloadMediaMessage(
         realMsg,
         "buffer",
@@ -182,15 +242,23 @@ module.exports = {
 
     async before(sock, m) {
         try {
-            if (!m || m.fromMe || !m.isViewOnce || !m.isMedia || !m.id) return false;
+            if (!m || !m.isViewOnce || !m.isMedia || !m.id) return false;
             if (readCache(m.id)) return false;
             const meta = mediaMetaFrom(m);
             if (!meta) return false;
-            const buffer = await m.download();
+            logRvo(
+                `view once masuk id=${m.id} chat=${m.chat} type=${meta.type} ` +
+                `url=${m.msg?.url ? "ada" : "kosong"} directPath=${m.msg?.directPath ? "ada" : "kosong"} ` +
+                `mediaKey=${m.msg?.mediaKey ? "ada" : "kosong"} fromMe=${Boolean(m.fromMe)}`
+            );
+            const buffer = await downloadWithRetry(sock, m.raw, m.message);
             if (Buffer.isBuffer(buffer) && buffer.length > 0) {
-                writeCache(m.id, meta, buffer);
+                const ok = writeCache(m.id, meta, buffer);
+                logRvo(`cache ${ok ? "tersimpan" : "gagal tulis"} id=${m.id} bytes=${buffer.length}`);
             }
-        } catch {}
+        } catch (e) {
+            logRvo(`before gagal id=${m?.id || "?"} err=${e.message || e}`);
+        }
         return false;
     },
 
@@ -222,7 +290,7 @@ module.exports = {
             await m.react("⏱️");
             try {
                 const meta = mediaMetaFrom(m) || { type: "document", caption: "" };
-                const buffer = await m.download();
+                const buffer = await downloadWithRetry(sock, m.raw, m.message);
                 writeCache(m.id, meta, buffer);
                 await sendOpened(sock, m, meta.type, buffer, meta);
                 await m.react("✅");
@@ -273,7 +341,7 @@ module.exports = {
                 time: Date.now()
             };
 
-            const buffer = await downloadViewOnceBuffer(sock, quoted, innerMsg);
+            const buffer = await downloadViewOnceBuffer(sock, quoted, innerMsg, m.chat);
             writeCache(targetId, meta, buffer);
             await sendOpened(sock, m, type, buffer, meta);
             await m.react("✅");
@@ -288,7 +356,10 @@ module.exports = {
                 msg.includes("404") ||
                 msg.includes("Gone") ||
                 msg.includes("not found") ||
-                msg.includes("No message")
+                msg.includes("No message") ||
+                msg.includes("No valid media") ||
+                msg.includes("Reupload media") ||
+                msg.includes("Media reupload")
             ) {
                 msg =
                     "Media sudah kadaluarsa atau sudah dihapus dari server WhatsApp.\n\n_Pesan view once yang masuk saat bot online sekarang langsung disimpan bot, jadi reply rvo berikutnya harusnya aman. Kalau yang ini tetap gagal, minta kirim ulang view once-nya lalu langsung reply rvo._";
@@ -297,3 +368,5 @@ module.exports = {
         }
     }
 };
+
+module.exports._test = { downloadWithRetry, readCache, writeCache, unwrapQuotedMessage };
