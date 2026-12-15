@@ -10,6 +10,8 @@
 - Notifikasi update sekarang berisi daftar perubahan
 - HD gambar di bot: reply foto + hd (atau caption hd), bisa di chat pribadi & grup, hasil dikirim sebagai dokumen anti-compress
 
+- Command accall/accallmember di grup: setujui semua permintaan masuk yang tertahan sekaligus (admin grup, bot harus admin)
+
 ### 🛠️ Difix
 - Mode HD Edit AM yang sebelumnya jatuh ke preview
 - Buffering video hasil Edit AM (streaming Range + faststart)
