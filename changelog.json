@@ -22,7 +22,8 @@
       "Ping sekarang pakai canvas manga (PING, latency, uptime, bar CPU/RAM/Disk) dengan caption teks SERVER REAL-TIME MONITOR lengkap: latency & uptime, spesifikasi host, CPU, RAM & swap, process bot, storage, network, aktivitas sistem",
       "Fitur callgrup/obrolan suara grup dihapus",
       "Stiker brat/bratvid diperbaiki: teks sekarang tebal (bold + outline) dan nempel kiri atas kayak album Brat, nggak lagi tipis di tengah",
-      "Fitur stiker quote dihapus"
+      "Fitur stiker quote dihapus",
+      "fakemsg diperbarui: reply teks/foto/video/dokumen buat ganti teks/caption, reply stiker/audio jadi quote, dan quote palsu nomor/nama custom (fakemsg 62812xxxx|Nama|isi quote|balasan), bisa di grup & chat pribadi, khusus owner"
     ],
     "ditambahkan": [
       "Edit AM di bot WA: editam linkpreset, lalu set1/set2 dst reply foto, render otomatis, ada editam hd/status/batal",
