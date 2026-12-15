@@ -19,6 +19,7 @@
 - cekupdate gagal karena tabrakan cek otomatis/manual
 - saudio gagal di video dengan channel audio aneh (LFE+LFE2), sekarang channel-nya dipaksa stereo/mono dan video tanpa suara dikasih pesan jelas
 - cekidch: pengikut saluran sekarang kebaca, ID dilengkapi @newsletter, balasan teks biasa biar pasti kelihatan, link salah dikasih pesan jelas
+- cekidch beneran jalan: kunci data saluran di Baileys fork salah nama (XWAPaths), sekarang metadata saluran kebaca
 
 ### 🔄 Diperbarui
 - Kualitas render Edit AM: preview 720x1280 30fps CRF17, final CRF16, HD CRF14 resolusi asli
