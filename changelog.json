@@ -1,6 +1,7 @@
 {
   "1.8.0": {
     "difix": [
+      "play2 player HTML sekarang dikecilkan di bawah 300KB (audio Opus bitrate rendah + cover 160px): kemarin player 684KB cuma tampil teks judul di WA Business karena kegedean",
       "Mode HD Edit AM yang sebelumnya jatuh ke preview",
       "Buffering video hasil Edit AM (streaming Range + faststart)",
       "API bot ke-block maintenance Warung Panel",

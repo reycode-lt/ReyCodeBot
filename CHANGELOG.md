@@ -31,6 +31,7 @@
 - MediaFire Downloader: mediafire/mf <link> download file MediaFire, file di bawah 100MB dikirim sebagai dokumen, yang lebih besar dikasih link download langsung
 
 ### 🛠️ Difix
+- play2 player HTML sekarang dikecilkan di bawah 300KB (audio Opus bitrate rendah + cover 160px): kemarin player 684KB cuma tampil teks judul di WA Business karena kegedean
 - me canvas: foto profil sekarang diambil dari JID nomor (participantAlt/LID mapping) bukan cuma LID, nama huruf fancy/emoji dinormalkan biar nggak jadi kotak/? di canvas
 - Mode HD Edit AM yang sebelumnya jatuh ke preview
 - Buffering video hasil Edit AM (streaming Range + faststart)

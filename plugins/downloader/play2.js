@@ -27,11 +27,13 @@ async function fetchBuffer(url, timeout) {
 }
 
 function transcodeOpus(mp3, duration) {
-    const targetBytes = 500 * 1024;
+    const targetBytes = 150 * 1024;
     let kbps = Math.floor(targetBytes * 8 / Math.max(duration, 30) / 1000);
-    kbps = Math.max(10, Math.min(36, kbps));
+    kbps = Math.max(4, Math.min(16, kbps));
+    const rate = kbps <= 6 ? "16000" : "24000";
+    const app = kbps <= 6 ? "voip" : "audio";
     return new Promise((resolve, reject) => {
-        const ff = spawn("ffmpeg", ["-hide_banner", "-loglevel", "error", "-i", "pipe:0", "-vn", "-ac", "1", "-ar", "48000", "-c:a", "libopus", "-b:a", kbps + "k", "-vbr", "on", "-application", "audio", "-f", "ogg", "pipe:1"]);
+        const ff = spawn("ffmpeg", ["-hide_banner", "-loglevel", "error", "-i", "pipe:0", "-vn", "-ac", "1", "-ar", rate, "-c:a", "libopus", "-b:a", kbps + "k", "-vbr", "on", "-application", app, "-frame_duration", "60", "-f", "ogg", "pipe:1"]);
         const chunks = [];
         let err = "";
         const timer = setTimeout(() => { ff.kill("SIGKILL"); reject(new Error("ffmpeg timeout")); }, 120000);
@@ -46,6 +48,24 @@ function transcodeOpus(mp3, duration) {
         });
         ff.stdin.on("error", () => {});
         ff.stdin.end(mp3);
+    });
+}
+
+function shrinkCover(cover) {
+    if (!cover) return Promise.resolve(null);
+    return new Promise(resolve => {
+        const ff = spawn("ffmpeg", ["-hide_banner", "-loglevel", "error", "-i", "pipe:0", "-vf", "scale=160:160", "-q:v", "6", "-f", "mjpeg", "pipe:1"]);
+        const chunks = [];
+        const timer = setTimeout(() => { ff.kill("SIGKILL"); resolve(null); }, 30000);
+        ff.stdout.on("data", c => chunks.push(c));
+        ff.on("error", () => { clearTimeout(timer); resolve(null); });
+        ff.on("close", code => {
+            clearTimeout(timer);
+            const buf = Buffer.concat(chunks);
+            resolve(code === 0 && buf.length ? buf : null);
+        });
+        ff.stdin.on("error", () => {});
+        ff.stdin.end(cover);
     });
 }
 
@@ -183,9 +203,11 @@ module.exports = {
                 coverUrl ? fetchBuffer(coverUrl, 30000).catch(() => null) : Promise.resolve(null)
             ]);
             const opus = await transcodeOpus(mp3, duration);
-            const coverData = cover && cover.length < 120 * 1024 ? "data:image/jpeg;base64," + cover.toString("base64") : "";
+            const smallCover = await shrinkCover(cover);
+            const coverData = smallCover && smallCover.length < 30 * 1024 ? "data:image/jpeg;base64," + smallCover.toString("base64") : "";
             const html = buildHtml(song, coverData, opus.toString("base64"));
-            if (html.length > 950 * 1024) throw new Error("Lagu terlalu panjang buat player HTML, coba lagu lain ya");
+            console.log("[PLAY2] html bytes:", html.length, "opus bytes:", opus.length);
+            if (html.length > 300 * 1024) throw new Error("Lagu terlalu panjang buat player HTML, coba lagu lain ya");
 
             const responseId = crypto.randomUUID();
             await sock.relayMessage(m.chat, {
