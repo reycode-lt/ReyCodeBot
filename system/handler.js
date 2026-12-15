@@ -5,6 +5,7 @@ const { jidNormalizedUser } = require("@whiskeysockets/baileys");
 const { serialize, formatRuntime, resolveUserJid } = require("./helper");
 const { getAccessList, hasGroupReseller } = require("../lib/akses");
 const { handleGroupGuard } = require("../lib/groub");
+const { isBlocked } = require("../lib/blockcmd");
 
 const PLUGINS_DIR = path.join(__dirname, "../plugins");
 const CASE_FILE = path.join(__dirname, "case.js");
@@ -385,6 +386,10 @@ module.exports = async function handler(sock, rawMsg) {
 
         for (const plugin of plugins) {
             if (typeof plugin.before === "function") {
+                const pluginCommands = plugin.command
+                    ? (Array.isArray(plugin.command) ? plugin.command : [plugin.command])
+                    : [];
+                if (pluginCommands.length && pluginCommands.every((cmd) => isBlocked(cmd))) continue;
                 try {
                     const stop = await plugin.before(sock, m, baseContext);
                     if (stop === true) return;
@@ -487,6 +492,9 @@ module.exports = async function handler(sock, rawMsg) {
         };
 
         if (matchedPlugin) {
+            if (isBlocked(command)) {
+                return m.reply(`🚫 Command *${command}* sedang diblokir owner.`);
+            }
             if ((matchedPlugin.ownerOnly || matchedPlugin.isOwner) && !isOwner) {
                 return m.reply("❌ Perintah ini khusus Owner bot.");
             }
