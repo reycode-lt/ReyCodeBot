@@ -191,47 +191,62 @@ async function compressAnimatedWebp(buffer, maxSize = 950 * 1024) {
     return buffer;
 }
 
+function runFfmpeg(args) {
+    return new Promise((resolve) => {
+        execFile(getFfmpegPath(), args, { timeout: 30000 }, (err, stdout, stderr) => {
+            resolve({ ok: !err, stderr: String(stderr || "") });
+        });
+    });
+}
+
+async function probeHasAudio(inPath) {
+    const { stderr } = await runFfmpeg(["-hide_banner", "-i", inPath]);
+    if (/Stream #\d+:\d+.*: Audio:/.test(stderr)) return true;
+    if (/Stream #\d+:\d+/.test(stderr)) return false;
+    return null;
+}
+
 async function convertAudioToOpus(buffer, strict = false) {
     const tmpDir = os.tmpdir();
     const time = `${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
     const inPath = path.join(tmpDir, `in_${time}.media`);
     const outPath = path.join(tmpDir, `out_${time}.ogg`);
+    const opusArgs = ["-c:a", "libopus", "-b:a", "64k", "-vbr", "on", "-compression_level", "10", "-ar", "48000"];
+    const attempts = [
+        ["-vn", ...opusArgs, "-ac", "1"],
+        ["-vn", "-af", "channelmap=0|1:stereo,aresample=48000", ...opusArgs, "-ac", "1"],
+        ["-vn", "-af", "channelmap=0:mono,aresample=48000", ...opusArgs, "-ac", "1"],
+        ["-vn", "-af", "aformat=channel_layouts=stereo,aresample=48000", ...opusArgs, "-ac", "2"]
+    ];
 
     try {
         await fs.promises.writeFile(inPath, buffer);
-        await new Promise((resolve, reject) => {
-            execFile(
-                getFfmpegPath(),
-                [
-                    "-y",
-                    "-i", inPath,
-                    "-vn",
-                    "-c:a", "libopus",
-                    "-b:a", "64k",
-                    "-vbr", "on",
-                    "-compression_level", "10",
-                    "-ar", "48000",
-                    "-ac", "1",
-                    outPath
-                ],
-                { timeout: 30000 },
-                (err) => {
-                    if (err) return reject(err);
-                    resolve();
-                }
-            );
-        });
-        if (fs.existsSync(outPath)) {
-            const opusBuf = await fs.promises.readFile(outPath);
-            if (opusBuf && opusBuf.length > 0) return opusBuf;
+        const hasAudio = await probeHasAudio(inPath);
+        if (hasAudio === false) {
+            throw new Error("Media ini tidak memiliki suara (tidak ada trek audio), jadi tidak bisa dibuat sound sticker. Kirim video yang ada suaranya ya.");
         }
+        let lastStderr = "";
+        for (const attempt of attempts) {
+            try { if (fs.existsSync(outPath)) fs.unlinkSync(outPath); } catch {}
+            const { ok, stderr } = await runFfmpeg(["-y", "-i", inPath, ...attempt, outPath]);
+            lastStderr = stderr;
+            if (ok && fs.existsSync(outPath)) {
+                const opusBuf = await fs.promises.readFile(outPath);
+                if (opusBuf && opusBuf.length > 0) return opusBuf;
+            }
+            if (/does not contain any stream|matches no streams/i.test(stderr)) {
+                throw new Error("Media ini tidak memiliki suara (tidak ada trek audio), jadi tidak bisa dibuat sound sticker. Kirim video yang ada suaranya ya.");
+            }
+        }
+        console.error("[SAUDIO OPUS CONVERT ERROR]", lastStderr.slice(-500));
         if (strict) {
-            throw new Error("Video tidak memiliki trek suara (audio stream kosong).");
+            throw new Error("Gagal mengekstrak suara dari video. Coba kirim ulang videonya atau pakai video lain ya.");
         }
     } catch (e) {
+        if (/tidak memiliki suara/.test(e.message)) throw e;
         console.error("[SAUDIO OPUS CONVERT ERROR]", e.message);
         if (strict) {
-            throw new Error("Gagal mengekstrak suara dari video (pastikan video memiliki audio).");
+            throw new Error("Gagal mengekstrak suara dari video. Coba kirim ulang videonya atau pakai video lain ya.");
         }
     } finally {
         try { if (fs.existsSync(inPath)) fs.unlinkSync(inPath); } catch {}
