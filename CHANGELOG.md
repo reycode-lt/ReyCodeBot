@@ -3,6 +3,7 @@
 ## v1.8.0
 
 ### 🆕 Ditambahkan
+- swgc diganti code asli: swgb/swgc/swgch khusus owner di grup, status grup teks (font rounded) dan reply foto/video/audio jadi status grup media
 - Command taggroup/tagall di grup: mention seluruh anggota pakai nama grup (group mention), cooldown 5 detik
 - Command promote/demote admin grup: reply/tag/nomor target (format 08xx bisa, banyak nomor maks 10), alias up/down, admin grup saja dan bot harus admin, pemilik grup tidak bisa diturunkan
 - Command me: canvas comic profil akun WhatsApp (foto profil, nama, nomor, bio/tentang, role Owner/Reseller/Premium/Member, status & aktivitas, kontak wa.me) persis contoh comic UI, alias profilku/myprofile, grup & pribadi
