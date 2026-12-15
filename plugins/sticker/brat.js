@@ -3,6 +3,7 @@ const os = require("os");
 const path = require("path");
 const crypto = require("crypto");
 const { execFile } = require("child_process");
+const { preloadEmoji, measureMixed, wrapMixed, drawMixed } = require("../../lib/emojiText");
 
 const SIZE = 512;
 const PAD = 36;
@@ -20,21 +21,8 @@ function getFfmpegPath() {
     }
 }
 
-function wrapText(ctx, text, maxWidth) {
-    const words = String(text).split(/\s+/).filter(Boolean);
-    const lines = [];
-    let line = "";
-    for (const word of words) {
-        const test = line ? line + " " + word : word;
-        if (ctx.measureText(test).width <= maxWidth || !line) {
-            line = test;
-        } else {
-            lines.push(line);
-            line = word;
-        }
-    }
-    if (line) lines.push(line);
-    return lines;
+function wrapText(ctx, text, maxWidth, fontSize) {
+    return wrapMixed(ctx, text, maxWidth, fontSize || 100);
 }
 
 function fitText(ctx, text) {
@@ -43,19 +31,19 @@ function fitText(ctx, text) {
     let size = 160;
     while (size > 24) {
         ctx.font = `800 ${size}px ${FONT}`;
-        const lines = wrapText(ctx, text, maxWidth);
+        const lines = wrapMixed(ctx, text, maxWidth, size);
         const lineHeight = size * 1.08;
-        const widest = Math.max(...lines.map((l) => ctx.measureText(l).width));
+        const widest = Math.max(...lines.map((l) => measureMixed(ctx, l, size)));
         if (widest <= maxWidth && lines.length * lineHeight <= maxHeight) {
             return { size, lines, lineHeight };
         }
         size -= 4;
     }
     ctx.font = `800 24px ${FONT}`;
-    return { size: 24, lines: wrapText(ctx, text, maxWidth), lineHeight: 26 };
+    return { size: 24, lines: wrapMixed(ctx, text, maxWidth, 24), lineHeight: 26 };
 }
 
-function renderFrame(text, fullText) {
+async function renderFrame(text, fullText, emojiMap) {
     const { createCanvas } = require("@napi-rs/canvas");
     const canvas = createCanvas(SIZE, SIZE);
     const ctx = canvas.getContext("2d");
@@ -65,15 +53,14 @@ function renderFrame(text, fullText) {
     ctx.font = `800 ${fit.size}px ${FONT}`;
     ctx.fillStyle = "#000000";
     ctx.textBaseline = "top";
-    const lines = wrapText(ctx, text, SIZE - PAD * 2);
-    ctx.textAlign = "left";
+    const lines = wrapMixed(ctx, text, SIZE - PAD * 2, fit.size);
     ctx.strokeStyle = "#000000";
     ctx.lineWidth = Math.max(2, fit.size * 0.045);
     ctx.lineJoin = "round";
+    const map = emojiMap || await preloadEmoji(fullText || text);
     let y = PAD;
     for (const line of lines) {
-        ctx.strokeText(line, PAD, y);
-        ctx.fillText(line, PAD, y);
+        drawMixed(ctx, line, PAD, y, fit.size, map, { stroke: true });
         y += fit.lineHeight;
     }
     return canvas.toBuffer("image/png");
@@ -114,6 +101,7 @@ async function framesToAnimatedWebp(text) {
     fs.mkdirSync(dir, { recursive: true });
     const outPath = path.join(os.tmpdir(), `rey_bratvid_${id}.webp`);
     try {
+        const emojiMap = await preloadEmoji(text);
         const chars = [...text];
         const step = Math.max(1, Math.ceil(chars.length / 24));
         const frames = [];
@@ -124,10 +112,10 @@ async function framesToAnimatedWebp(text) {
         const hold = 8;
         let n = 0;
         for (const frameText of frames) {
-            const buf = renderFrame(frameText, text);
+            const buf = await renderFrame(frameText, text, emojiMap);
             fs.writeFileSync(path.join(dir, `f${String(n++).padStart(3, "0")}.png`), buf);
         }
-        const lastBuf = renderFrame(text, text);
+        const lastBuf = await renderFrame(text, text, emojiMap);
         for (let i = 0; i < hold; i++) {
             fs.writeFileSync(path.join(dir, `f${String(n++).padStart(3, "0")}.png`), lastBuf);
         }
@@ -174,7 +162,7 @@ module.exports = {
         try {
             const webp = command === "bratvid"
                 ? await framesToAnimatedWebp(input)
-                : await pngToWebp(renderFrame(input, input));
+                : await pngToWebp(await renderFrame(input, input));
             await sock.sendMessage(m.chat, { sticker: webp }, { quoted: m.raw || m });
         } catch (err) {
             console.error("[brat]", err);
