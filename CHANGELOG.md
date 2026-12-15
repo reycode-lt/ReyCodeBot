@@ -18,6 +18,7 @@
 
 - Stiker Brat: brat <teks> stiker teks gaya album Brat (putih, teks hitam), bratvid <teks> versi animasi mengetik, bisa di grup & chat pribadi, maks 100 karakter
 - brat dan bratvid sekarang support emoji warna (😖🔥🤍 tampil berwarna, bukan kotak kosong)
+- MediaFire Downloader: mediafire/mf <link> download file MediaFire, file di bawah 100MB dikirim sebagai dokumen, yang lebih besar dikasih link download langsung
 
 ### 🛠️ Difix
 - Mode HD Edit AM yang sebelumnya jatuh ke preview
