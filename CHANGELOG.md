@@ -4,6 +4,7 @@
 
 ### 🆕 Ditambahkan
 - Command del/delete/hapus: reply pesan lalu ketik del buat menghapusnya, atau react 🗑️/♻️ pada pesan (khusus owner/admin grup, di grup bot harus admin buat menghapus pesan member)
+- Command block/unblock (alias blokir/unblokir) khusus owner: reply/tag/nomor target (format 08xx bisa, banyak nomor maks 10) buat blokir atau buka blokir dari akun bot, target LID di grup diubah ke nomor aslinya dulu
 - swgc diganti code asli: swgb/swgc/swgch khusus owner di grup, status grup teks (font rounded) dan reply foto/video/audio jadi status grup media
 - Command taggroup/tagall di grup: mention seluruh anggota pakai nama grup (group mention), cooldown 5 detik
 - Command promote/demote admin grup: reply/tag/nomor target (format 08xx bisa, banyak nomor maks 10), alias up/down, admin grup saja dan bot harus admin, pemilik grup tidak bisa diturunkan
