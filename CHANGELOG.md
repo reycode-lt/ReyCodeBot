@@ -5,7 +5,6 @@
 ### 🆕 Ditambahkan
 - Car Display: cardisplay <teks> bikin gambar teks amber nyala di layar display mobil (pakai \n atau | buat ganti baris, alias cardisp, grup & pribadi)
 - Command blockcmd/unblockcmd/listblockcmd khusus owner: blokir command bot biar tidak bisa dipakai (bisa banyak sekaligus, tersimpan di database, blockcmd sendiri tidak bisa diblokir biar tidak terkunci)
-- Menu Widget BloksWidget: menufoto header foto, menuvideo header video (mutar kayak GIF), menuwidget kirim dua-duanya buat tes; widget info bot + tombol Warung Panel/Owner, tetap ada Pilih Kategori dan tombol Menu Kategori, menu lama tidak berubah
 - Command del/delete/hapus: reply pesan lalu ketik del buat menghapusnya, atau react 🗑️/♻️ pada pesan (khusus owner/admin grup, di grup bot harus admin buat menghapus pesan member)
 - Command block/unblock (alias blokir/unblokir) khusus owner: reply/tag/nomor target (format 08xx bisa, banyak nomor maks 10) buat blokir atau buka blokir dari akun bot, target LID di grup diubah ke nomor aslinya dulu
 - swgc diganti code asli: swgb/swgc/swgch khusus owner di grup, status grup teks (font rounded) dan reply foto/video/audio jadi status grup media
