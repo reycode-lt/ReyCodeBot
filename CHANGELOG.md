@@ -11,6 +11,7 @@
 - HD gambar di bot: reply foto + hd (atau caption hd), bisa di chat pribadi & grup, hasil dikirim sebagai dokumen anti-compress
 
 - Fake FF Lobby: fakeff solo/duo/squad4/squad5 Nama1|Nama2 (tambah nomor lobby di belakang, tanpa nomor = random), bisa di grup & chat pribadi
+- Welcome Canvas grup: member baru masuk disambut gambar canvas manga (foto profil, nama, nama grup, member ke berapa) sambil di-tag, aktifin pakai welcome on (admin grup), welcome off/status/tes
 - Command accall/accallmember di grup: setujui permintaan masuk yang tertahan, accall = semua, accall 5 = 5 orang pertama (admin grup, bot harus admin)
 
 ### 🛠️ Difix

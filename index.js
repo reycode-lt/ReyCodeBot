@@ -25,6 +25,7 @@ const os = require("os");
 const path = require("path");
 const handler = require("./system/handler");
 const { cacheMessage } = require("./system/helper");
+const { handleGroupParticipants } = require("./lib/welcome");
 
 const SESSION_DIR = path.join(__dirname, "session");
 const SESSION_BACKUP_DIR = path.join(__dirname, "session-backup");
@@ -174,10 +175,15 @@ function getCustomPairingCode() {
     return raw.length === 8 ? raw : "";
 }
 
-function getPluginCount() {
+function getPluginCount(dir = PLUGINS_DIR) {
     try {
-        if (!fs.existsSync(PLUGINS_DIR)) return 0;
-        return fs.readdirSync(PLUGINS_DIR).filter((f) => f.endsWith(".js")).length;
+        if (!fs.existsSync(dir)) return 0;
+        let total = 0;
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+            if (entry.isDirectory()) total += getPluginCount(path.join(dir, entry.name));
+            else if (entry.isFile() && entry.name.endsWith(".js")) total++;
+        }
+        return total;
     } catch {
         return 0;
     }
@@ -407,6 +413,14 @@ async function startBot() {
             }
         });
 
+        sock.ev.on("group-participants.update", async (update) => {
+            try {
+                await handleGroupParticipants(sock, update);
+            } catch (err) {
+                console.error(chalk.redBright(" [WELCOME ERROR]"), err.message || err);
+            }
+        });
+
         sock.ev.on("messages.upsert", async ({ messages, type }) => {
             if (!Array.isArray(messages)) return;
             for (const rawMsg of messages) {
@@ -451,4 +465,6 @@ async function startBot() {
 
 printBanner();
 startBot();
+
+
 

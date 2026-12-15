@@ -36,6 +36,7 @@ HD gambar, sound sticker, jualan panel, nokos, sampai penjaga grup otomatis.
 | 🖥️ **Beli Panel** | `belipanel` | Beli panel Pterodactyl pakai koin Warung Panel |
 | 📱 **Nokos** | `nokos` | Beli nomor virtual pakai saldo kunci |
 | 🎮 **Fake FF Lobby** | `fakeff duo Nama1\|Nama2` | Gambar lobby Free Fire palsu solo/duo/squad4/squad5, tambah nomor lobby di belakang atau random, grup & pribadi |
+| 👋 **Welcome Canvas** | `welcome on` | Member baru masuk grup disambut gambar canvas manga (foto profil, nama, member ke berapa) sambil di-tag. Admin grup: `welcome on/off/status/tes` |
 | 🔄 **Cek Update** | `cekupdate` | Cek versi terbaru + daftar perubahan (Ditambahkan / Difix / Diperbarui) |
 
 ## 📦 Kategori Plugin
