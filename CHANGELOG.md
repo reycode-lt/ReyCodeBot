@@ -45,4 +45,4 @@
 - Fitur callgrup/obrolan suara grup dihapus
 - Stiker brat/bratvid diperbaiki: teks sekarang tebal (bold + outline) dan nempel kiri atas kayak album Brat, nggak lagi tipis di tengah
 - Fitur stiker quote dihapus
-- fakemsg diperbarui: reply teks/foto/video/dokumen buat ganti teks/caption, reply stiker/audio jadi quote, dan quote palsu nomor/nama custom (fakemsg 62812xxxx|Nama|isi quote|balasan), bisa di grup & chat pribadi, khusus owner
+- fakemsg dikembalikan ke code asli: reply pesan lalu fakemsg <teks> (alias fmsg/fakedmsg), khusus owner
