@@ -52,20 +52,46 @@ function truncate(text) {
     return text;
 }
 
-async function handleEval(sock, m, code) {
+function cleanCode(code) {
+    let out = String(code || "").trim();
+    out = out.replace(/^(?:x|eval|ev|js)\s+(?=(?:await|return|const|let|var|sock\.|m\.|console\.|require\(|\(|\[|\{|['"`]|\d))/i, "");
+    return out.trim();
+}
+
+async function sendRich(sock, m, code, ok, out) {
+    const text = `# ReyCodeBot Eval\n${ok ? "✅ Berhasil" : "❌ Error"}\n\nCode:\n\`\`\`javascript\n${truncate(code)}\n\`\`\``;
+    try {
+        return await sock.sendMessage(m.chat, {
+            richResponse: {
+                text,
+                code: out,
+                language: "javascript"
+            }
+        }, {
+            quoted: m.raw
+        });
+    } catch (richErr) {
+        console.error("[EVAL RICH ERROR]", richErr);
+        return m.reply(`🧮 > ${code}\n${ok ? "✅" : "❌"}\n\n${out}`);
+    }
+}
+
+async function handleEval(sock, m, rawCode) {
+    const code = cleanCode(rawCode);
+    if (!code) return m.reply("Contoh: x 1+1");
     try {
         const result = await evaluate(code, sock, m);
         const out = truncate(formatValue(result));
-        return m.reply(`🧮 > ${code}\n✅\n\n${out}`);
+        return sendRich(sock, m, code, true, out);
     } catch (err) {
         const msg = truncate(`${err.name || "Error"}: ${err.message || err}`);
-        return m.reply(`🧮 > ${code}\n❌\n\n${msg}`);
+        return sendRich(sock, m, code, false, msg);
     }
 }
 
 module.exports = {
     name: "Eval",
-    command: ["eval", "ev", "js"],
+    command: ["x", "eval", "ev", "js"],
     category: "Owner",
     ownerOnly: true,
 
@@ -82,8 +108,8 @@ module.exports = {
         const code = String(m.text || "").trim();
         if (!code) {
             return m.reply(
-                "Contoh: .eval 1+1\n" +
-                "Fungsi: .eval function tambah(a, b) { return a + b }; return tambah(2, 3)\n" +
+                "Contoh: x 1+1\n" +
+                "Contoh: x await sock.sendMessage(m.chat, { text: 'halo' })\n" +
                 "Atau: > 1+1"
             );
         }
@@ -91,5 +117,3 @@ module.exports = {
         return handleEval(sock, m, code);
     }
 };
-
-

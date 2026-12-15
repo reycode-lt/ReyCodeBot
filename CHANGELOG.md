@@ -49,3 +49,5 @@
 - Fitur stiker quote dihapus
 - fakemsg dikembalikan ke code asli: reply pesan lalu fakemsg <teks> (alias fmsg/fakedmsg), khusus owner
 - getp sekarang pakai richMessage: code plugin tampil di dalam blok code, ada nama source-nya (plugins/...), khusus owner, fallback teks/dokumen kalau rich gagal terkirim
+- Eval sekarang command-nya x (eval/ev/js tetap bisa, > juga), code dan hasilnya tampil di rich message blok code, nulis eval dobel otomatis dibersihkan
+- Baileys fork sekarang kenal sendMessage product dan order format simpel ({ product: { title, price } }, { order: { title, total, items } }) jadi kartu interactive, location juga bisa pakai latitude/longitude
