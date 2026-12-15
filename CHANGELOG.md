@@ -13,7 +13,6 @@
 - Fake FF Lobby: fakeff solo/duo/squad4/squad5 Nama1|Nama2 (tambah nomor lobby di belakang, tanpa nomor = random), bisa di grup & chat pribadi
 - Welcome Canvas grup: member baru masuk disambut gambar canvas manga (foto profil, nama, nama grup, member ke berapa) sambil di-tag, aktifin pakai welcome on (admin grup), welcome off/status/tes
 - Command accall/accallmember di grup: setujui permintaan masuk yang tertahan, accall = semua, accall 5 = 5 orang pertama (admin grup, bot harus admin)
-- Command callgrup/obrolan di grup (admin): kirim sinyal obrolan suara grup (voice chat) langsung ke WhatsApp, callgrup stop buat sinyal berhenti. Catatan: Baileys belum punya mesin panggilan resmi, WhatsApp bisa menolak sinyalnya
 
 ### 🛠️ Difix
 - Mode HD Edit AM yang sebelumnya jatuh ke preview
@@ -34,3 +33,4 @@
 - Menu bot sekarang single-select kategori: tap tombol Pilih Kategori, pilih kategorinya (misal Tools), bot kirim teks baru berisi semua perintah di kategori itu (menu <kategori> tetap bisa, fallback teks daftar kategori kalau tombol gagal)
 - Fake FF flow baru: ketik fakeff, pilih Solo/Duo/Squad4/Squad5 dari single-select, lalu kirim nama biasa tanpa reply (sesi 2 menit, batal buat batalin, cara langsung fakeff duo Nama1|Nama2 tetap bisa)
 - Ping sekarang pakai canvas manga (PING, latency, uptime, bar CPU/RAM/Disk) dengan caption teks SERVER REAL-TIME MONITOR lengkap: latency & uptime, spesifikasi host, CPU, RAM & swap, process bot, storage, network, aktivitas sistem
+- Fitur callgrup/obrolan suara grup dihapus
