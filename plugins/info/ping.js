@@ -254,6 +254,105 @@ function getNetworkIp() {
     return "127.0.0.1";
 }
 
+
+function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+}
+
+function drawBar(ctx, x, y, w, label, percent, color, valueText) {
+    const clamped = Math.max(0, Math.min(100, Number(percent) || 0));
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#111111";
+    ctx.font = 'bold 34px "DejaVu Sans", sans-serif';
+    ctx.fillText(label, x, y);
+    ctx.textAlign = "right";
+    ctx.font = 'bold 30px "DejaVu Sans", sans-serif';
+    ctx.fillText(valueText, x + w, y);
+    ctx.fillStyle = "#111111";
+    roundRect(ctx, x + 6, y + 24, w, 42, 21);
+    ctx.fill();
+    ctx.fillStyle = "#FFFFFF";
+    roundRect(ctx, x, y + 18, w, 42, 21);
+    ctx.fill();
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = "#111111";
+    ctx.stroke();
+    if (clamped > 0) {
+        ctx.save();
+        roundRect(ctx, x, y + 18, w, 42, 21);
+        ctx.clip();
+        ctx.fillStyle = color;
+        ctx.fillRect(x, y + 18, Math.max(42, (w * clamped) / 100), 42);
+        ctx.restore();
+        roundRect(ctx, x, y + 18, w, 42, 21);
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = "#111111";
+        ctx.stroke();
+    }
+}
+
+function createPingCanvas({ latencyMs, botUptime, cpuPercent, ramPercent, diskPercent }) {
+    const { createCanvas } = require("@napi-rs/canvas");
+    const W = 1200;
+    const H = 675;
+    const canvas = createCanvas(W, H);
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#FFF3D6";
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "rgba(0,0,0,0.08)";
+    for (let y = 18; y < H; y += 36) {
+        for (let x = 18 + ((y / 36) % 2) * 18; x < W; x += 36) {
+            ctx.beginPath();
+            ctx.arc(x, y, 4, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+    ctx.fillStyle = "#FF5D8F";
+    ctx.beginPath(); ctx.arc(60, 40, 170, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#4CC9F0";
+    ctx.beginPath(); ctx.arc(1160, 640, 190, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#FFD60A";
+    ctx.beginPath(); ctx.arc(1140, 60, 110, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#111111";
+    roundRect(ctx, 76, 66, W - 140, H - 120, 36); ctx.fill();
+    ctx.fillStyle = "#FFFFFF";
+    roundRect(ctx, 60, 50, W - 140, H - 120, 36); ctx.fill();
+    ctx.lineWidth = 8; ctx.strokeStyle = "#111111"; ctx.stroke();
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.save();
+    ctx.translate(330, 140); ctx.rotate(-0.02);
+    ctx.fillStyle = "#FFD60A";
+    roundRect(ctx, -220, -52, 440, 104, 18); ctx.fill();
+    ctx.lineWidth = 7; ctx.strokeStyle = "#111111"; ctx.stroke();
+    ctx.fillStyle = "#111111";
+    ctx.font = 'bold 92px "DejaVu Sans", sans-serif';
+    ctx.fillText("PING", 0, 6);
+    ctx.restore();
+    ctx.fillStyle = "#17BF63";
+    roundRect(ctx, 760, 92, 320, 76, 38); ctx.fill();
+    ctx.lineWidth = 6; ctx.strokeStyle = "#111111"; ctx.stroke();
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = 'bold 40px "DejaVu Sans", sans-serif';
+    ctx.fillText("● ONLINE", 920, 132);
+    ctx.fillStyle = "#111111";
+    ctx.textAlign = "left";
+    ctx.font = 'bold 96px "DejaVu Sans", sans-serif';
+    ctx.fillText(`${latencyMs} ms`, 110, 262);
+    ctx.fillStyle = "#444444";
+    ctx.font = 'normal 36px "DejaVu Sans", sans-serif';
+    ctx.fillText(`Uptime bot: ${botUptime}`, 114, 330);
+    drawBar(ctx, 110, 368, 980, "CPU", cpuPercent, "#4CC9F0", `${Number(cpuPercent || 0).toFixed(1)}%`);
+    drawBar(ctx, 110, 458, 980, "RAM", ramPercent, "#FF5D8F", `${Number(ramPercent || 0).toFixed(1)}%`);
+    drawBar(ctx, 110, 548, 980, "DISK", diskPercent, "#FFD60A", diskPercent === null || diskPercent === undefined ? "-" : `${Number(diskPercent).toFixed(1)}%`);
+    return canvas.toBuffer("image/png");
+}
+
 module.exports = {
     name: "Server Monitor & Ping",
     command: ["ping", "speed", "status", "infovps", "spek", "monitor"],
@@ -333,7 +432,19 @@ module.exports = {
             `• *Total Proses*: \`${activity.totalProcs} proses\`\n` +
             `• *Koneksi TCP* : \`${activity.tcpEstablished} ESTABLISHED\``;
 
-        await sock.sendMessage(m.chat, { text }, { quoted: m.raw });
+        try {
+            const image = createPingCanvas({
+                latencyMs,
+                botUptime,
+                cpuPercent: cpuUsage.totalPercent,
+                ramPercent: mem.host.percent,
+                diskPercent: disk ? disk.percent : null
+            });
+            await sock.sendMessage(m.chat, { image, caption: text }, { quoted: m.raw });
+        } catch (err) {
+            console.error("[PING CANVAS ERROR]", err.message || err);
+            await sock.sendMessage(m.chat, { text }, { quoted: m.raw });
+        }
     }
 };
 

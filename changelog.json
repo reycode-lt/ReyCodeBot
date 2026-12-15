@@ -16,7 +16,8 @@
       "Fitur swm (sticker watermark) dihapus",
       "accall sekarang diam kalau nggak ada yang tertahan, laporan cuma muncul kalau ada permintaan masuk",
       "Menu bot sekarang single-select kategori: tap tombol Pilih Kategori, pilih kategorinya (misal Tools), bot kirim teks baru berisi semua perintah di kategori itu (menu <kategori> tetap bisa, fallback teks daftar kategori kalau tombol gagal)",
-      "Fake FF flow baru: ketik fakeff, pilih Solo/Duo/Squad4/Squad5 dari single-select, lalu kirim nama biasa tanpa reply (sesi 2 menit, batal buat batalin, cara langsung fakeff duo Nama1|Nama2 tetap bisa)"
+      "Fake FF flow baru: ketik fakeff, pilih Solo/Duo/Squad4/Squad5 dari single-select, lalu kirim nama biasa tanpa reply (sesi 2 menit, batal buat batalin, cara langsung fakeff duo Nama1|Nama2 tetap bisa)",
+      "Ping sekarang pakai canvas manga (PING, latency, uptime, bar CPU/RAM/Disk) dengan caption teks SERVER REAL-TIME MONITOR lengkap: latency & uptime, spesifikasi host, CPU, RAM & swap, process bot, storage, network, aktivitas sistem"
     ],
     "ditambahkan": [
       "Edit AM di bot WA: editam linkpreset, lalu set1/set2 dst reply foto, render otomatis, ada editam hd/status/batal",
