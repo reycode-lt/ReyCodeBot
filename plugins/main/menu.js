@@ -96,9 +96,13 @@ module.exports = {
                                     ? " 🏷️"
                                     : "";
 
+                    const desc = String(
+                        plugin.description || plugin.desc || plugin.name || cat
+                    ).replace(/\s+/g, " ").trim().slice(0, 72);
                     categories[cat].push({
                         cmd: mainCmd,
-                        badge
+                        badge,
+                        desc
                     });
                     totalCmd++;
                 } catch {}
@@ -140,21 +144,47 @@ module.exports = {
             caption += `┃ ▸ *Fitur*   : ${totalCmd} Fitur\n`;
             caption += `╰━━━━━━━━━━━━━━━━━━━━━╯\n\n`;
 
-            if (!targetCats.length) {
-                caption += `⚠️ Kategori *${filterCat}* tidak ditemukan.\n`;
-                caption += `Kategori tersedia: ${sortedCats.map((c) => `_${c.toLowerCase()}_`).join(", ")}`;
-            } else {
-                for (const cat of targetCats) {
-                    categories[cat].sort((a, b) => a.cmd.localeCompare(b.cmd));
-                    caption += `┌──「 *${cat}* (${categories[cat].length}) 」\n`;
-                    for (const item of categories[cat]) {
-                        caption += `│ ◈ ${usedPrefix}${item.cmd}${item.badge}\n`;
-                    }
-                    caption += `└───────────────\n\n`;
-                }
+            for (const cat of sortedCats) {
+                categories[cat].sort((a, b) => a.cmd.localeCompare(b.cmd));
             }
 
-            caption += `_Ketik *${usedPrefix}menu <kategori>* untuk filter menu._`;
+            let fullCaption = caption;
+            if (!targetCats.length) {
+                fullCaption += `⚠️ Kategori *${filterCat}* tidak ditemukan.\n`;
+                fullCaption += `Kategori tersedia: ${sortedCats.map((c) => `_${c.toLowerCase()}_`).join(", ")}`;
+                await m.reply(fullCaption);
+                return;
+            }
+
+            for (const cat of targetCats) {
+                fullCaption += `┌──「 *${cat}* (${categories[cat].length}) 」\n`;
+                for (const item of categories[cat]) {
+                    fullCaption += `│ ◈ ${usedPrefix}${item.cmd}${item.badge}\n`;
+                }
+                fullCaption += `└───────────────\n\n`;
+            }
+            fullCaption += `_Ketik *${usedPrefix}menu <kategori>* untuk filter menu._`;
+
+            caption += filterCat
+                ? `📂 Kategori *${targetCats.join(", ")}* — tap tombol di bawah, pilih perintahnya ya!\n`
+                : `📂 Ada *${targetCats.length} kategori*, tap tombol di bawah terus pilih perintahnya ya!\n`;
+            caption += `_Atau ketik *${usedPrefix}menu <kategori>* buat lihat satu kategori aja._`;
+
+            const sections = [];
+            for (const cat of targetCats) {
+                const rows = categories[cat].map((item) => ({
+                    title: `${usedPrefix}${item.cmd}${item.badge}`.slice(0, 24),
+                    description: item.desc,
+                    id: `${usedPrefix}${item.cmd}`
+                }));
+                for (let i = 0; i < rows.length; i += 10) {
+                    const chunk = rows.slice(i, i + 10);
+                    sections.push({
+                        title: rows.length > 10 ? `${cat} ${i + 1}-${i + chunk.length}` : cat,
+                        rows: chunk
+                    });
+                }
+            }
 
             const localImagePath = path.join(__dirname, "../../image/menu.png");
             let headerObj = {
@@ -195,6 +225,13 @@ module.exports = {
                                 nativeFlowMessage: {
                                     buttons: [
                                         {
+                                            name: "single_select",
+                                            buttonParamsJson: JSON.stringify({
+                                                title: "📋 Pilih Menu",
+                                                sections
+                                            })
+                                        },
+                                        {
                                             name: "cta_url",
                                             buttonParamsJson: JSON.stringify({
                                                 display_text: "Owner",
@@ -214,9 +251,14 @@ module.exports = {
                 { quoted: typeof qjpm === "function" ? qjpm() : m.raw }
             );
 
-            await sock.relayMessage(m.chat, interactiveMsg.message, {
-                messageId: interactiveMsg.key.id
-            });
+            try {
+                await sock.relayMessage(m.chat, interactiveMsg.message, {
+                    messageId: interactiveMsg.key.id
+                });
+            } catch (relayErr) {
+                console.error("[MENU SELECT ERROR]", relayErr);
+                await m.reply(fullCaption);
+            }
         } catch (err) {
             console.error("[MENU ERROR]", err);
             await m.reply(`❌ Gagal menampilkan menu: ${err.message}`);

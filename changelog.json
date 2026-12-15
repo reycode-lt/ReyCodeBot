@@ -14,7 +14,8 @@
       "Hasil editam bot dikirim sebagai dokumen, anti-compress WhatsApp",
       "Waktu tunggu render bot jadi 90 menit",
       "Fitur swm (sticker watermark) dihapus",
-      "accall sekarang diam kalau nggak ada yang tertahan, laporan cuma muncul kalau ada permintaan masuk"
+      "accall sekarang diam kalau nggak ada yang tertahan, laporan cuma muncul kalau ada permintaan masuk",
+      "Menu bot sekarang single-select per kategori: tap tombol Pilih Menu, pilih perintahnya langsung jalan (menu <kategori> tetap bisa, fallback teks kalau tombol gagal)"
     ],
     "ditambahkan": [
       "Edit AM di bot WA: editam linkpreset, lalu set1/set2 dst reply foto, render otomatis, ada editam hd/status/batal",
