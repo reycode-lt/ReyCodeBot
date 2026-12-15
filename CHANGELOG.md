@@ -10,10 +10,7 @@
 - Notifikasi update sekarang berisi daftar perubahan
 - HD gambar di bot: reply foto + hd (atau caption hd), bisa di chat pribadi & grup, hasil dikirim sebagai dokumen anti-compress
 
-- Sticker watermark: reply stiker + swm <nama>, nama ditempel di bawah stiker (stiker diam & gerak), stiker beraudio suaranya tetap ikut
-
 ### 🛠️ Difix
-- swm stiker beraudio suaranya hilang karena WhatsApp membuang audio saat stiker di-reply, sekarang suara disimpan di cache dan kalau belum ada bot minta kirim audionya (swm polos untuk stiker biasa)
 - Mode HD Edit AM yang sebelumnya jatuh ke preview
 - Buffering video hasil Edit AM (streaming Range + faststart)
 - API bot ke-block maintenance Warung Panel
@@ -25,4 +22,4 @@
 - Hasil editam bot dikirim sebagai dokumen, anti-compress WhatsApp
 - Waktu tunggu render bot jadi 90 menit
 - Saudio flow baru: reply foto/stiker + saudio, bot minta audionya, lalu kirim voice note/file audio biasa tanpa reply (sesi 5 menit, saudio batal buat batalin)
-
+- Fitur swm (sticker watermark) dihapus
