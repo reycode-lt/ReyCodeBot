@@ -14,6 +14,8 @@
 - Welcome Canvas grup: member baru masuk disambut gambar canvas manga (foto profil, nama, nama grup, member ke berapa) sambil di-tag, aktifin pakai welcome on (admin grup), welcome off/status/tes
 - Command accall/accallmember di grup: setujui permintaan masuk yang tertahan, accall = semua, accall 5 = 5 orang pertama (admin grup, bot harus admin)
 
+- Jadibot dari Warung Panel: buka menu Jadibot di web, isi nomor WA, kode pairing muncul di web, ada status aktif dan tombol stop (satu akun satu jadibot)
+
 ### 🛠️ Difix
 - Mode HD Edit AM yang sebelumnya jatuh ke preview
 - Buffering video hasil Edit AM (streaming Range + faststart)
@@ -22,6 +24,8 @@
 - saudio gagal di video dengan channel audio aneh (LFE+LFE2), sekarang channel-nya dipaksa stereo/mono dan video tanpa suara dikasih pesan jelas
 - cekidch: pengikut saluran sekarang kebaca, ID dilengkapi @newsletter, balasan teks biasa biar pasti kelihatan, link salah dikasih pesan jelas
 - cekidch beneran jalan: kunci data saluran di Baileys fork salah nama (XWAPaths), sekarang metadata saluran kebaca
+
+- Jadibot sekarang bangun lagi sendiri habis bot restart, nggak perlu pairing ulang
 
 ### 🔄 Diperbarui
 - Kualitas render Edit AM: preview 720x1280 30fps CRF17, final CRF16, HD CRF14 resolusi asli
