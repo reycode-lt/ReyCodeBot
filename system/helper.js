@@ -369,7 +369,15 @@ async function serialize(sock, rawMsg) {
         );
         const qText = getMessageText(quotedMsg).trim();
 
+        const quotedKey = cachedRaw?.key || {
+            remoteJid: m.chat,
+            fromMe: qSender === botJid,
+            id: contextInfo.stanzaId || "",
+            participant: contextInfo.participant || undefined
+        };
+
         m.quoted = {
+            key: quotedKey,
             message: quotedMsg,
             raw: cachedRaw || null,
             mtype: qType,
@@ -400,14 +408,7 @@ async function serialize(sock, rawMsg) {
                 return downloadMediaBuffer(sock, qContent, qType, targetMsg);
             },
             delete: () =>
-                sock.sendMessage(m.chat, {
-                    delete: {
-                        remoteJid: m.chat,
-                        fromMe: qSender === botJid,
-                        id: contextInfo.stanzaId,
-                        participant: contextInfo.participant
-                    }
-                })
+                sock.sendMessage(m.chat, { delete: quotedKey })
         };
     } else {
         m.quoted = null;
