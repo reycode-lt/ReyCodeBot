@@ -28,4 +28,4 @@
 - Saudio flow baru: reply foto/stiker + saudio, bot minta audionya, lalu kirim voice note/file audio biasa tanpa reply (sesi 5 menit, saudio batal buat batalin)
 - Fitur swm (sticker watermark) dihapus
 - accall sekarang diam kalau nggak ada yang tertahan, laporan cuma muncul kalau ada permintaan masuk
-- Menu bot sekarang single-select per kategori: tap tombol Pilih Menu, pilih perintahnya langsung jalan (menu <kategori> tetap bisa, fallback teks kalau tombol gagal)
+- Menu bot sekarang single-select kategori: tap tombol Pilih Kategori, pilih kategorinya (misal Tools), bot kirim teks baru berisi semua perintah di kategori itu (menu <kategori> tetap bisa, fallback teks daftar kategori kalau tombol gagal)

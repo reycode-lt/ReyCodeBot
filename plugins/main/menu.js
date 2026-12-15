@@ -148,42 +148,50 @@ module.exports = {
                 categories[cat].sort((a, b) => a.cmd.localeCompare(b.cmd));
             }
 
-            let fullCaption = caption;
             if (!targetCats.length) {
-                fullCaption += `⚠️ Kategori *${filterCat}* tidak ditemukan.\n`;
-                fullCaption += `Kategori tersedia: ${sortedCats.map((c) => `_${c.toLowerCase()}_`).join(", ")}`;
-                await m.reply(fullCaption);
+                let notFound = caption;
+                notFound += `⚠️ Kategori *${filterCat}* tidak ditemukan.\n`;
+                notFound += `Kategori tersedia: ${sortedCats.map((c) => `_${c.toLowerCase()}_`).join(", ")}`;
+                await m.reply(notFound);
                 return;
             }
 
-            for (const cat of targetCats) {
-                fullCaption += `┌──「 *${cat}* (${categories[cat].length}) 」\n`;
-                for (const item of categories[cat]) {
-                    fullCaption += `│ ◈ ${usedPrefix}${item.cmd}${item.badge}\n`;
+            if (filterCat) {
+                let categoryCaption = caption;
+                for (const cat of targetCats) {
+                    categoryCaption += `┌──「 *${cat}* (${categories[cat].length}) 」\n`;
+                    for (const item of categories[cat]) {
+                        categoryCaption += `│ ◈ ${usedPrefix}${item.cmd}${item.badge}\n`;
+                    }
+                    categoryCaption += `└───────────────\n\n`;
                 }
-                fullCaption += `└───────────────\n\n`;
+                categoryCaption += `_Ketik *${usedPrefix}menu* buat balik ke daftar kategori._`;
+                await m.reply(categoryCaption);
+                return;
             }
-            fullCaption += `_Ketik *${usedPrefix}menu <kategori>* untuk filter menu._`;
 
-            caption += filterCat
-                ? `📂 Kategori *${targetCats.join(", ")}* — tap tombol di bawah, pilih perintahnya ya!\n`
-                : `📂 Ada *${targetCats.length} kategori*, tap tombol di bawah terus pilih perintahnya ya!\n`;
-            caption += `_Atau ketik *${usedPrefix}menu <kategori>* buat lihat satu kategori aja._`;
+            let fallbackCaption = caption;
+            fallbackCaption += `📂 *Daftar Kategori*\n`;
+            for (const cat of sortedCats) {
+                fallbackCaption += `│ ◈ ${cat} (${categories[cat].length} perintah)\n`;
+            }
+            fallbackCaption += `\n_Ketik *${usedPrefix}menu <kategori>* buat lihat semua perintahnya._`;
 
+            caption += `📂 Ada *${sortedCats.length} kategori*, tap tombol di bawah terus pilih kategorinya ya!\n`;
+            caption += `_Nanti semua perintah di kategori itu langsung muncul._`;
+
+            const categoryRows = sortedCats.map((cat) => ({
+                title: cat.slice(0, 24),
+                description: `${categories[cat].length} perintah`,
+                id: `${usedPrefix}menu ${cat.toLowerCase()}`
+            }));
             const sections = [];
-            for (const cat of targetCats) {
-                const rows = categories[cat].map((item) => ({
-                    title: `${usedPrefix}${item.cmd}${item.badge}`.slice(0, 24),
-                    description: item.desc,
-                    id: `${usedPrefix}${item.cmd}`
-                }));
-                for (let i = 0; i < rows.length; i += 10) {
-                    const chunk = rows.slice(i, i + 10);
-                    sections.push({
-                        title: rows.length > 10 ? `${cat} ${i + 1}-${i + chunk.length}` : cat,
-                        rows: chunk
-                    });
-                }
+            for (let i = 0; i < categoryRows.length; i += 10) {
+                const chunk = categoryRows.slice(i, i + 10);
+                sections.push({
+                    title: categoryRows.length > 10 ? `Kategori ${i + 1}-${i + chunk.length}` : "Kategori",
+                    rows: chunk
+                });
             }
 
             const localImagePath = path.join(__dirname, "../../image/menu.png");
@@ -227,7 +235,7 @@ module.exports = {
                                         {
                                             name: "single_select",
                                             buttonParamsJson: JSON.stringify({
-                                                title: "📋 Pilih Menu",
+                                                title: "📋 Pilih Kategori",
                                                 sections
                                             })
                                         },
@@ -257,7 +265,7 @@ module.exports = {
                 });
             } catch (relayErr) {
                 console.error("[MENU SELECT ERROR]", relayErr);
-                await m.reply(fullCaption);
+                await m.reply(fallbackCaption);
             }
         } catch (err) {
             console.error("[MENU ERROR]", err);
