@@ -3,6 +3,7 @@
 ## v1.8.0
 
 ### 🆕 Ditambahkan
+- Command taggroup/tagall di grup: mention seluruh anggota pakai nama grup (group mention), cooldown 5 detik
 - Command promote/demote admin grup: reply/tag/nomor target (format 08xx bisa, banyak nomor maks 10), alias up/down, admin grup saja dan bot harus admin, pemilik grup tidak bisa diturunkan
 - Command me: canvas comic profil akun WhatsApp (foto profil, nama, nomor, bio/tentang, role Owner/Reseller/Premium/Member, status & aktivitas, kontak wa.me) persis contoh comic UI, alias profilku/myprofile, grup & pribadi
 - Edit AM di bot WA: editam linkpreset, lalu set1/set2 dst reply foto, render otomatis, ada editam hd/status/batal
