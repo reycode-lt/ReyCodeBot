@@ -39,6 +39,7 @@
 - delete pesan sekarang jalan: m.quoted.key sekarang ada isinya (sebelumnya kosong jadi error Invalid media type), sendMessage { delete: m.quoted.key } menghapus pesan yang di-reply
 
 ### 🔄 Diperbarui
+- Canvas me dan welcome sekarang pakai desain comic versi 2.0 yang rapi: foto profil besar di lingkaran burst, nama, nomor, bio/sapaan, detail akun/member, panel informasi WhatsApp/grup, kontak wa.me, pengaturan, dan tombol Edit Profil/Baca Aturan Grup. Welcome sekarang ambil PP dari JID nomor hasil LID mapping juga
 - Kualitas render Edit AM: preview 720x1280 30fps CRF17, final CRF16, HD CRF14 resolusi asli
 - Hasil editam bot dikirim sebagai dokumen, anti-compress WhatsApp
 - Waktu tunggu render bot jadi 90 menit

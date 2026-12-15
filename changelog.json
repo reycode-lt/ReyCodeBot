@@ -28,7 +28,8 @@
       "Fitur stiker quote dihapus",
       "fakemsg dikembalikan ke code asli: reply pesan lalu fakemsg <teks> (alias fmsg/fakedmsg), khusus owner",
       "getp sekarang pakai richMessage: code plugin tampil di dalam blok code, ada nama source-nya (plugins/...), khusus owner, fallback teks/dokumen kalau rich gagal terkirim",
-      "Eval sekarang command-nya x (eval/ev/js tetap bisa, > juga), code dan hasilnya tampil di rich message blok code, nulis eval dobel otomatis dibersihkan"
+      "Eval sekarang command-nya x (eval/ev/js tetap bisa, > juga), code dan hasilnya tampil di rich message blok code, nulis eval dobel otomatis dibersihkan",
+      "Canvas me dan welcome sekarang pakai desain comic versi 2.0 yang rapi: foto profil besar di lingkaran burst, nama, nomor, bio/sapaan, detail akun/member, panel informasi WhatsApp/grup, kontak wa.me, pengaturan, dan tombol Edit Profil/Baca Aturan Grup. Welcome sekarang ambil PP dari JID nomor hasil LID mapping juga"
     ],
     "ditambahkan": [
       "Edit AM di bot WA: editam linkpreset, lalu set1/set2 dst reply foto, render otomatis, ada editam hd/status/batal",
