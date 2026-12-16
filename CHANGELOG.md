@@ -3,6 +3,7 @@
 ## v1.8.0
 
 ### 🆕 Ditambahkan
+- OTP/detail panel Warung Panel: JID tujuan diresolve lewat onWhatsApp ke LID penerima (bukan nomor bot), nomor sama dengan bot/tidak terdaftar ditolak jelas, teks biasa dulu baru tombol salin
 - WA outbox Warung Panel: bot memakai sesi WA saat ini mengirim OTP register/hubungkan akun dan detail panel dari cpanel (tombol salin username/password/OTP + login, fallback teks biasa)
 - Command pay/bayar khusus owner: pay <nominal> <keterangan> kirim tombol pembayaran review_and_pay (BSI, DANA, GoPay), format singkat 15rb bisa, fallback teks daftar pembayaran kalau tombolnya gagal terkirim
 - Game Speedy Dash: ketik dash (alias sonic/speedy/speeddash), game HTML lari landak bisa dimainkan langsung di chat (tombol BOOST & JUMP, kumpulin ring, hindari turret laser merah, boss tiap 50 ring, ada musik & sound, mute persisten), grup & pribadi

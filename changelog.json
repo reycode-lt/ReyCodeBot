@@ -1,6 +1,7 @@
 {
   "1.8.0": {
     "difix": [
+      "OTP/detail panel Warung Panel: JID tujuan sekarang diresolve lewat onWhatsApp ke LID penerima (bukan nomor bot), nomor sama dengan bot atau tidak terdaftar ditolak jelas, teks biasa dikirim dulu baru tombol salin biar pasti kelihatan",
       "Mode HD Edit AM yang sebelumnya jatuh ke preview",
       "Buffering video hasil Edit AM (streaming Range + faststart)",
       "API bot ke-block maintenance Warung Panel",
