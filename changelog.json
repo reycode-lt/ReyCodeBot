@@ -3,7 +3,8 @@
     "difix": [
       "OTP/detail panel Warung Panel: JID tujuan sekarang diresolve lewat onWhatsApp ke LID penerima (bukan nomor bot), nomor sama dengan bot ditolak jelas, teks biasa dikirim dulu baru tombol salin biar pasti kelihatan",
       "Nomor tester Warung Panel boleh minta OTP lagi walau sudah terhubung (khusus tes kirim, pendaftaran final tetap ditolak)",
-      "Cekidch diperbaiki: cekidch <link channel> sekarang ambil metadata lewat query MEX manual + parser format Argo (nama channel, ID channel, tombol copy ID), tidak lagi pecah JSON.parse di newsletterMetadata"
+      "Cekidch diperbaiki: cekidch <link channel> sekarang ambil metadata lewat query MEX manual + parser format Argo (nama channel, ID channel, tombol copy ID), tidak lagi pecah JSON.parse di newsletterMetadata",
+      "RVO diperbaiki: reply pesan view once lalu ketik rvo sekarang memakai sendRvo ReyCodeBaileys (platform Android saat login, raw view once ditangkap dan disimpan terbatas 3 hari), media dikirim ulang sebagai foto/video/audio/sticker/dokumen biasa, thumbnail fallback berlabel jelas kalau media penuh gagal"
     ],
     "diperbarui": [
       "Edit AM sekarang bisa link Google Drive XML/ZIP preset (maksimal 5MB) selain link alightcreative, di web Warung Panel dan bot",
