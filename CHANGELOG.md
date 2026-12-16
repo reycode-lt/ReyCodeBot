@@ -10,6 +10,7 @@
 - Getmsg khusus owner: reply pesan lalu ketik getmsg buat isi code di balik pesan (raw message utuh termasuk view once/media, bentuk relayMessage siap salin) tampil sebagai rich message, code terlalu panjang dikirim sebagai file .js
 
 - Playch khusus owner: playch <judul lagu> kirim thumbnail + musik opus (ptt + waveform) ke channel, format playch <lagu>, <id_ch> buat channel lain, ambil audio YouTube via yt-dlp bila tersedia atau endpoint play2 + konversi ffmpeg ke opus
+- Sendch khusus owner: sendch <teks> kirim teks ke channel, reply foto/video/audio/stiker/dokumen lalu sendch <caption> kirim media itu ke channel (audio diubah jadi opus asli), format sendch <teks>, <id_ch> buat channel lain
 
 ### 🔄 Diperbarui
 - Edit AM sekarang bisa link Google Drive XML/ZIP preset (maksimal 5MB) selain link alightcreative, di web Warung Panel dan bot
