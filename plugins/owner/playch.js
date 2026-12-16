@@ -187,12 +187,22 @@ module.exports = {
                 : await fetchViaPlay2(query, tmpBase);
             const audioBuffer = fs.readFileSync(song.opusFile);
             if (!audioBuffer.length) throw new Error("Audio hasil unduhan kosong.");
+            if (audioBuffer.slice(0, 4).toString() !== "OggS") throw new Error("Audio hasil konversi bukan ogg/opus asli, dibatalkan biar tidak error saat diputar.");
             if (audioBuffer.length > MAX_AUDIO_BYTES) throw new Error("Audio melebihi batas 25MB.");
 
             let thumbNote = "";
             if (song.thumbnailUrl) {
                 try {
-                    const thumbBuffer = await downloadBuffer(song.thumbnailUrl, 15000);
+                    let thumbBuffer = await downloadBuffer(song.thumbnailUrl, 15000);
+                    if (!(thumbBuffer[0] === 0xff && thumbBuffer[1] === 0xd8)) {
+                        const thumbIn = `${tmpBase}-thumb-in`;
+                        const thumbOut = `${tmpBase}-thumb.jpg`;
+                        fs.writeFileSync(thumbIn, thumbBuffer);
+                        await execFileAsync(ffmpegPath(), ["-y", "-i", thumbIn, "-frames:v", "1", "-q:v", "3", thumbOut], { timeout: 30000 });
+                        thumbBuffer = fs.readFileSync(thumbOut);
+                        fs.promises.unlink(thumbIn).catch(() => {});
+                        fs.promises.unlink(thumbOut).catch(() => {});
+                    }
                     await sock.sendMessage(targetCh, {
                         image: thumbBuffer,
                         caption: `🎧 *${song.title}*\n🎤 ${song.author}\n⏱️ ${formatDuration(song.duration)}`
