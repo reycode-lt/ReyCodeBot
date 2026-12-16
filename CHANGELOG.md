@@ -15,3 +15,4 @@
 ### 🛠️ Difix
 - OTP/detail panel Warung Panel: JID tujuan sekarang diresolve lewat onWhatsApp ke LID penerima (bukan nomor bot), nomor sama dengan bot ditolak jelas, teks biasa dikirim dulu baru tombol salin biar pasti kelihatan
 - Nomor tester Warung Panel boleh minta OTP lagi walau sudah terhubung (khusus tes kirim, pendaftaran final tetap ditolak)
+- Cekidch diperbaiki: cekidch <link channel> sekarang ambil metadata lewat query MEX manual + parser format Argo (nama channel, ID channel, tombol copy ID), tidak lagi pecah JSON.parse di newsletterMetadata

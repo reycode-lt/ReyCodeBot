@@ -1,13 +1,8 @@
+const { proto, generateWAMessageFromContent } = require("@whiskeysockets/baileys");
+
 const CHANNEL_LINK_REGEX = /(?:https?:\/\/)?(?:www\.)?whatsapp\.com\/channel\/([\w-]+)/i;
 const CHANNEL_JID_REGEX = /(\d{10,}@newsletter)/i;
-
-const STATUS_MAP = {
-    ACTIVE: "Aktif",
-    SUSPENDED: "Ditangguhkan",
-    GEOSUSPENDED: "Diblokir di wilayah ini",
-    DELETED: "Dihapus",
-    NON_EXISTING: "Tidak ada"
-};
+const QUERY_ID = "6563316087068696";
 
 function findForwardedNewsletter(obj, depth = 0) {
     if (!obj || typeof obj !== "object" || depth > 6) return null;
@@ -21,14 +16,57 @@ function findForwardedNewsletter(obj, depth = 0) {
     return null;
 }
 
-async function fetchChannelMetadata(sock, type, key) {
-    if (typeof sock.newsletterMetadata !== "function") {
-        throw new Error("newsletterMetadata tidak tersedia di Baileys ini.");
-    }
-    let timer;
+function parseChannelPayload(raw) {
+    const text = Buffer.isBuffer(raw) ? raw.toString("utf8") : String(raw || "");
+    let meta = null;
     try {
-        return await Promise.race([
-            sock.newsletterMetadata(type, key),
+        const parsed = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+        meta = parsed?.data?.xwa2_newsletter || parsed?.data?.newsletter || parsed?.xwa2_newsletter || null;
+    } catch {}
+    const metaId = meta?.id ? String(meta.id) : "";
+    const id = metaId || (text.match(/120363\d{10,}/) || [])[0] || "";
+    let name = meta?.thread_metadata?.name?.text || meta?.thread_metadata?.name || meta?.name?.text || meta?.name || "";
+    if (!name) {
+        const match =
+            text.match(/ACTIVE[^A-Za-z0-9]{0,4}\d{9,11}([A-Za-z][A-Za-z0-9 _.\-']{1,60}?)(?=\d{9,}|\/m\d+\/|https?:\/\/|$)/) ||
+            text.match(/\d{10}([A-Z][A-Za-z0-9 ]{2,50}?)(?=\d{13,}|\/m\d+\/)/);
+        if (match) name = match[1].trim();
+    }
+    const subsRaw = meta?.thread_metadata?.subscribers_count ?? meta?.thread_metadata?.subscribers ?? meta?.subscribers_count ?? meta?.subscribers;
+    const subsNumber = Number(subsRaw);
+    return {
+        id,
+        jid: id ? (id.includes("@") ? id : `${id}@newsletter`) : "",
+        name: name || "Tidak Diketahui",
+        subscribers: Number.isFinite(subsNumber) && subsRaw !== undefined && subsRaw !== null && subsRaw !== ""
+            ? subsNumber.toLocaleString("id-ID")
+            : "-"
+    };
+}
+
+async function fetchChannelByInvite(sock, code) {
+    if (typeof sock.query !== "function" || typeof sock.generateMessageTag !== "function") {
+        throw new Error("Query MEX tidak tersedia di Baileys ini.");
+    }
+    const vars = {
+        input: { key: code, type: "INVITE", view_role: "GUEST" },
+        fetch_viewer_metadata: true,
+        fetch_full_image: true,
+        fetch_creation_time: true
+    };
+    let timer;
+    let res;
+    try {
+        res = await Promise.race([
+            sock.query({
+                tag: "iq",
+                attrs: { id: sock.generateMessageTag(), type: "get", xmlns: "w:mex", to: "s.whatsapp.net" },
+                content: [{
+                    tag: "query",
+                    attrs: { query_id: QUERY_ID },
+                    content: Buffer.from(JSON.stringify({ variables: vars }))
+                }]
+            }),
             new Promise((_, reject) => {
                 timer = setTimeout(
                     () => reject(new Error("Waktu habis, WhatsApp tidak merespons. Coba lagi ya.")),
@@ -39,65 +77,47 @@ async function fetchChannelMetadata(sock, type, key) {
     } finally {
         clearTimeout(timer);
     }
+    const child = (Array.isArray(res?.content) ? res.content : []).find((c) => c.tag === "result");
+    if (!child) {
+        throw new Error("Respons WhatsApp kosong, saluran tidak ditemukan.");
+    }
+    return parseChannelPayload(child.content);
 }
 
-function normalizeJid(id, fallback = "") {
-    const raw = String(id || fallback || "").trim();
-    if (!raw) return "";
-    if (raw.endsWith("@newsletter")) return raw;
-    if (/^\d+$/.test(raw)) return `${raw}@newsletter`;
-    return raw;
-}
-
-function normalizeChannelInfo(raw = {}, fallback = {}) {
-    const meta = raw?.thread_metadata || raw || {};
-    const subscribersRaw =
-        meta.subscribers_count ?? meta.subscribers ?? raw?.subscribersCount ?? raw?.subscribers;
-    const subscribers = Number(subscribersRaw);
-    const description = meta.description?.text || meta.description || raw?.description || "";
-
-    return {
-        jid: normalizeJid(raw?.id || raw?.jid, fallback.jid),
-        name: meta.name?.text || meta.name || raw?.name || fallback.name || "-",
-        subscribersCount: Number.isFinite(subscribers) ? subscribers : null,
-        verification: meta.verification || raw?.verification || "",
-        state: raw?.state?.type || raw?.state || meta.state?.type || meta.state || "",
-        creationTime: Number(meta.creation_time || raw?.creationTime || 0) || 0,
-        invite: meta.invite || raw?.invite || fallback.invite || "",
-        description: String(description).replace(/\s+/g, " ").trim()
-    };
-}
-
-function formatChannelText(data) {
-    const lines = [
-        `🆔 *ID Saluran* : \`${data.jid}\``,
-        `📛 *Nama* : ${data.name}`
-    ];
-    if (data.subscribersCount !== null) {
-        lines.push(`👥 *Pengikut* : ${data.subscribersCount.toLocaleString("id-ID")}`);
+async function sendChannelInfo(sock, m, data) {
+    const caption =
+        `◈ *Nama Channel:* ${data.name}\n` +
+        `◈ *ID Channel:* \`${data.jid}\`\n` +
+        `◈ *Pengikut:* ${data.subscribers}`;
+    try {
+        const msg = generateWAMessageFromContent(
+            m.chat,
+            {
+                viewOnceMessage: {
+                    message: {
+                        interactiveMessage: proto.Message.InteractiveMessage.create({
+                            body: proto.Message.InteractiveMessage.Body.create({ text: caption }),
+                            footer: proto.Message.InteractiveMessage.Footer.create({ text: "ReyCodeBot" }),
+                            nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.create({
+                                buttons: [{
+                                    name: "cta_copy",
+                                    buttonParamsJson: JSON.stringify({
+                                        display_text: "copy",
+                                        id: "copy_channel_id",
+                                        copy_code: data.jid
+                                    })
+                                }]
+                            })
+                        })
+                    }
+                }
+            },
+            { userJid: sock.user?.id, quoted: m }
+        );
+        await sock.relayMessage(m.chat, msg.message, { messageId: msg.key.id });
+    } catch {
+        await m.reply(caption);
     }
-    if (data.verification) {
-        lines.push(`✅ *Verifikasi* : ${String(data.verification).toUpperCase() === "VERIFIED" ? "Ya" : "Tidak"}`);
-    }
-    if (data.state) {
-        lines.push(`📌 *Status* : ${STATUS_MAP[String(data.state).toUpperCase()] || data.state}`);
-    }
-    if (data.creationTime > 0) {
-        const created = new Date(data.creationTime * 1000).toLocaleDateString("id-ID", {
-            day: "numeric",
-            month: "long",
-            year: "numeric"
-        });
-        lines.push(`📅 *Dibuat* : ${created}`);
-    }
-    if (data.invite) {
-        lines.push(`🔗 *Link* : https://whatsapp.com/channel/${data.invite}`);
-    }
-    if (data.description) {
-        const desc = data.description.length > 150 ? data.description.slice(0, 150) + "..." : data.description;
-        lines.push(`📝 *Deskripsi* : ${desc}`);
-    }
-    return `📢 *INFORMASI SALURAN WHATSAPP*\n\n${lines.join("\n")}`;
 }
 
 module.exports = {
@@ -118,52 +138,48 @@ module.exports = {
 
         if (!linkMatch && !jidMatch && !forwardedInfo) {
             return m.reply(
-                `📢 *CEK ID SALURAN WHATSAPP*\n\n` +
+                `📢 *CEK ID CHANNEL WHATSAPP*\n\n` +
                 `Contoh:\n` +
                 `• *${prefix + command} https://whatsapp.com/channel/xxxxxxxxxxxx*\n` +
                 `• *${prefix + command} 120363xxxxxxxxxx@newsletter*\n` +
-                `• Reply pesan terusan dari saluran, lalu ketik *${prefix + command}*`
+                `• Reply pesan terusan dari channel, lalu ketik *${prefix + command}*`
             );
         }
 
         await m.react("⏳").catch(() => {});
 
         try {
-            let info = null;
-            let fallback = {};
-            if (forwardedInfo) {
-                fallback = { jid: forwardedInfo.newsletterJid, name: forwardedInfo.newsletterName };
-                try {
-                    info = await fetchChannelMetadata(sock, "jid", fallback.jid);
-                } catch {}
+            let data = null;
+            if (linkMatch) {
+                data = await fetchChannelByInvite(sock, linkMatch[1]);
+            } else if (forwardedInfo) {
+                data = {
+                    jid: forwardedInfo.newsletterJid,
+                    name: forwardedInfo.newsletterName || "Tidak Diketahui",
+                    subscribers: "-"
+                };
             } else {
-                try {
-                    info = linkMatch
-                        ? await fetchChannelMetadata(sock, "invite", linkMatch[1])
-                        : await fetchChannelMetadata(sock, "jid", jidMatch[1]);
-                    if (linkMatch) fallback = { invite: linkMatch[1] };
-                } catch (err) {
-                    console.error("[CEKIDCH]", err?.message || err);
-                    await m.react("❌").catch(() => {});
-                    return m.reply(
-                        `❌ Saluran tidak ditemukan sayang. Pastikan link-nya benar dan salurannya masih aktif ya.\n` +
-                        `Contoh: *${prefix + command} https://whatsapp.com/channel/xxxxxxxxxxxx*`
-                    );
-                }
+                data = {
+                    jid: jidMatch[1],
+                    name: "Tidak Diketahui",
+                    subscribers: "-"
+                };
             }
 
-            const data = normalizeChannelInfo(info || {}, fallback);
-            if (!data.jid) {
+            if (!data?.jid) {
                 await m.react("❌").catch(() => {});
-                return m.reply("❌ Data saluran tidak ditemukan, link-nya dicek lagi ya sayang.");
+                return m.reply(
+                    `❌ Channel tidak ditemukan. Pastikan link-nya benar dan channel-nya masih aktif ya.\n` +
+                    `Contoh: *${prefix + command} https://whatsapp.com/channel/xxxxxxxxxxxx*`
+                );
             }
 
-            await m.reply(formatChannelText(data));
+            await sendChannelInfo(sock, m, data);
             await m.react("✅").catch(() => {});
         } catch (err) {
-            console.error("[CEKIDCH ERROR]", err);
+            console.error("[CEKIDCH ERROR]", err?.message || err);
             await m.react("❌").catch(() => {});
-            return m.reply(`❌ Gagal mengecek saluran: ${err.message || String(err)}`);
+            return m.reply(`❌ Gagal mengecek channel: ${err.message || String(err)}`);
         }
     }
 };
