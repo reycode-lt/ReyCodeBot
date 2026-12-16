@@ -7,7 +7,7 @@
 - Command pay/bayar khusus owner: pay <nominal> <keterangan> kirim tombol pembayaran review_and_pay (BSI, DANA, GoPay), format singkat 15rb bisa, fallback teks daftar pembayaran kalau tombolnya gagal terkirim
 - WA outbox Warung Panel: bot memakai sesi WA saat ini mengirim OTP register/hubungkan akun dan detail panel dari cpanel (tombol salin username/password/OTP + login, fallback teks biasa)
 - Mute grup: reply/tag member lalu ketik mute (durasi opsional 10m/1h/1d), pesan tipe apa pun dari member ter-mute langsung dihapus bot, unmute lewat reply/tag, listmute buat lihat daftar, tersimpan per grup dan bertahan setelah restart
-- Getmsg khusus owner: reply pesan lalu ketik getmsg buat metadata WhatsApp lengkap (key, sender LID/nomor, pushName, waktu WIB, contextInfo, quoted, raw proto termasuk media/view once) tampil sebagai rich message, JSON panjang dikirim sebagai file .json biar tidak terpotong
+- Getmsg khusus owner: reply pesan lalu ketik getmsg buat isi code di balik pesan (raw message utuh termasuk view once/media, bentuk relayMessage siap salin) tampil sebagai rich message, code terlalu panjang dikirim sebagai file .js
 
 ### 🔄 Diperbarui
 - Edit AM sekarang bisa link Google Drive XML/ZIP preset (maksimal 5MB) selain link alightcreative, di web Warung Panel dan bot
