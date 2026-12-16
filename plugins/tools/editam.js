@@ -67,6 +67,7 @@ function helpText() {
     return "🎬 *EDIT AM*\nBisa di chat pribadi & grup ya 🤍\n\n" +
         "1. Kirim: *editam linkpreset*\n" +
         "Contoh: editam https://alightcreative.com/am/share/xxxxx\n" +
+        "Atau link Google Drive XML/ZIP preset (maksimal 5MB)\n" +
         "2. Bot kasih tau butuh berapa foto\n" +
         "3. Kirim foto, lalu *reply foto itu* dengan *set1*. Foto berikutnya reply dengan *set2*, dst sesuai jumlah foto\n" +
         "4. Foto lengkap, bot render otomatis dan kirim videonya\n\n" +
