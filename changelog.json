@@ -11,7 +11,8 @@
     "ditambahkan": [
       "AM Finder: amfinder <link TikTok/YouTube> cari link preset Alight Motion otomatis dari deskripsi/bio/komentar creator (XML/ZIP/Drive/alightcreative, creator diprioritaskan), cuma pakai API amfinder.web.id",
       "Command pay/bayar khusus owner: pay <nominal> <keterangan> kirim tombol pembayaran review_and_pay (BSI, DANA, GoPay), format singkat 15rb bisa, fallback teks daftar pembayaran kalau tombolnya gagal terkirim",
-      "WA outbox Warung Panel: bot memakai sesi WA saat ini mengirim OTP register/hubungkan akun dan detail panel dari cpanel (tombol salin username/password/OTP + login, fallback teks biasa)"
+      "WA outbox Warung Panel: bot memakai sesi WA saat ini mengirim OTP register/hubungkan akun dan detail panel dari cpanel (tombol salin username/password/OTP + login, fallback teks biasa)",
+      "Mute grup: reply/tag member lalu ketik mute (durasi opsional 10m/1h/1d), pesan tipe apa pun dari member ter-mute langsung dihapus bot, unmute lewat reply/tag, listmute buat lihat daftar, tersimpan per grup dan bertahan setelah restart"
     ]
   }
 }
