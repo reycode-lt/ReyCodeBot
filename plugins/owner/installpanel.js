@@ -1,4 +1,5 @@
 const { installPanelAndWings, startWings } = require("../../lib/installpanel");
+const { eggDisplayName } = require("../../lib/eggname");
 
 module.exports = {
     name: "Auto Install Pterodactyl Panel & Wings",
@@ -87,7 +88,7 @@ module.exports = {
                 ? res.eggs
                       .map((e) =>
                           e.id
-                              ? `  ◦ \`${e.name}\` (Egg ID: \`${e.id}\` | \`${e.file}\`)`
+                              ? `  ◦ \`${eggDisplayName(e.id, e.name)}\` (Egg ID: \`${e.id}\` | \`${e.file}\`)`
                               : `  ◦ \`${e.file}\` (Gagal: ${e.error})`
                       )
                       .join("\n")

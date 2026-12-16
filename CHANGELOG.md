@@ -16,6 +16,8 @@
 - Edit AM sekarang bisa link Google Drive XML/ZIP preset (maksimal 5MB) selain link alightcreative, di web Warung Panel dan bot
 - TikTok foto sekarang dikirim sebagai carousel: tiap foto jadi kartu geser (Foto 1/N, judul, uploader, tombol Buka Foto), lebih dari 10 foto dibagi beberapa carousel, fallback album/foto biasa kalau carousel gagal, audio tetap dikirim
 
+- Nama egg di bot dirapikan jadi ReyCodeDGTL • Golang, ReyCodeDGTL • Node.js, dan ReyCodeDGTL • Python di daftar egg cpanel/addserver/belipanel (tampilan bot saja, nama egg di panel tidak diubah)
+
 ### 🛠️ Difix
 - OTP/detail panel Warung Panel: JID tujuan sekarang diresolve lewat onWhatsApp ke LID penerima (bukan nomor bot), nomor sama dengan bot ditolak jelas, teks biasa dikirim dulu baru tombol salin biar pasti kelihatan
 - Nomor tester Warung Panel boleh minta OTP lagi walau sudah terhubung (khusus tes kirim, pendaftaran final tetap ditolak)

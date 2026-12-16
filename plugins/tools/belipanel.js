@@ -1,5 +1,6 @@
 const { proto, generateWAMessageFromContent } = require("@whiskeysockets/baileys");
 const warung = require("../../lib/warung");
+const { eggDisplayName } = require("../../lib/eggname");
 
 const sessions = new Map();
 const SESSION_TTL = 15 * 60 * 1000;
@@ -109,7 +110,7 @@ module.exports = {
                 const packageId = args[1] || "";
                 const r = await warung.get("/api/bot/panel/eggs");
                 const rows = (r.data || []).map((e) => ({
-                    title: e.eggName,
+                    title: eggDisplayName(e.eggId, e.eggName),
                     description: "Egg " + e.eggId,
                     id: p + "belipanel egg " + packageId + " " + e.eggId
                 }));
@@ -132,7 +133,7 @@ module.exports = {
                 const lines = [
                     "Paket: Panel " + pkg.label,
                     "RAM " + pkg.ram + " MB | Disk " + pkg.disk + " MB | CPU " + pkg.cpu + "%",
-                    "Egg: " + egg.eggName,
+                    "Egg: " + eggDisplayName(egg.eggId, egg.eggName),
                     "Nama server: " + (session.serverName || "(otomatis)"),
                     "",
                     "Harga: " + (pkg.price === 0 ? "GRATIS" : pkg.price + " koin"),
@@ -165,7 +166,7 @@ module.exports = {
                     "Password: " + d.password,
                     "Nama server: " + d.serverName,
                     "Paket: Panel " + d.package,
-                    "Egg: " + d.eggName,
+                    "Egg: " + eggDisplayName(d.eggId || eggId, d.eggName),
                     "RAM " + d.ram + " MB | Disk " + d.disk + " MB | CPU " + d.cpu + "%",
                     "",
                     "Harga: " + (d.free ? "GRATIS" : d.price + " koin"),

@@ -8,7 +8,8 @@
     ],
     "diperbarui": [
       "Edit AM sekarang bisa link Google Drive XML/ZIP preset (maksimal 5MB) selain link alightcreative, di web Warung Panel dan bot",
-      "TikTok foto sekarang dikirim sebagai carousel: tiap foto jadi kartu geser (Foto 1/N, judul, uploader, tombol Buka Foto), lebih dari 10 foto dibagi beberapa carousel, fallback album/foto biasa kalau carousel gagal, audio tetap dikirim"
+      "TikTok foto sekarang dikirim sebagai carousel: tiap foto jadi kartu geser (Foto 1/N, judul, uploader, tombol Buka Foto), lebih dari 10 foto dibagi beberapa carousel, fallback album/foto biasa kalau carousel gagal, audio tetap dikirim",
+      "Nama egg di bot dirapikan jadi ReyCodeDGTL • Golang, ReyCodeDGTL • Node.js, dan ReyCodeDGTL • Python di daftar egg cpanel/addserver/belipanel (tampilan bot saja, nama egg di panel tidak diubah)"
     ],
     "ditambahkan": [
       "AM Finder: amfinder <link TikTok/YouTube> cari link preset Alight Motion otomatis dari deskripsi/bio/komentar creator (XML/ZIP/Drive/alightcreative, creator diprioritaskan), cuma pakai API amfinder.web.id",

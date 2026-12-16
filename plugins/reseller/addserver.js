@@ -1,4 +1,5 @@
 const { proto, generateWAMessageFromContent } = require("@whiskeysockets/baileys");
+const { eggDisplayName } = require("../../lib/eggname");
 
 if (!global.pendingAddServers) {
     global.pendingAddServers = new Map();
@@ -105,7 +106,7 @@ async function fetchAvailableEggs(domain, apikey, capikey, targetNestId = null) 
                         nestId: nAttr.id,
                         nestName: nAttr.name || `Nest ${nAttr.id}`,
                         eggId: eAttr.id,
-                        eggName: eAttr.name || `Egg ${eAttr.id}`,
+                        eggName: eggDisplayName(eAttr.id, eAttr.name),
                         dockerImage: eAttr.docker_image || "ghcr.io/parkervcp/yolks:nodejs_20",
                         startup: eAttr.startup || "npm start",
                         environment: envVars
@@ -143,7 +144,7 @@ async function fetchEggDetail(domain, token, nestId, eggId) {
     return {
         nestId,
         eggId: attr.id || eggId,
-        eggName: attr.name || `Egg ${eggId}`,
+        eggName: eggDisplayName(attr.id || eggId, attr.name),
         dockerImage: attr.docker_image || "ghcr.io/parkervcp/yolks:nodejs_20",
         startup: attr.startup || "npm start",
         environment
