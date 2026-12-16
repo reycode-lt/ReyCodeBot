@@ -11,6 +11,7 @@
 
 - Playch khusus owner: playch <judul lagu> kirim thumbnail + musik opus (ptt + waveform) ke channel, format playch <lagu>, <id_ch> buat channel lain, ambil audio YouTube via yt-dlp bila tersedia atau endpoint play2 + konversi ffmpeg ke opus
 - Sendch khusus owner: sendch <teks> kirim teks ke channel, reply foto/video/audio/stiker/dokumen lalu sendch <caption> kirim media itu ke channel (audio diubah jadi opus asli), format sendch <teks>, <id_ch> buat channel lain
+- Lyricdev: lyricdev <judul lagu> [start-end] bikin video lirik gaya code editor (lirik diketik jadi baris kode, popup autocomplete, progress bar), contoh lyricdev seize the day avenged sevenfold 0:58-1:25, tanpa rentang diambil 30 detik pertama lirik, rentang 5-60 detik, antre render satu-satu, bisa di grup & chat pribadi
 
 ### 🔄 Diperbarui
 - Edit AM sekarang bisa link Google Drive XML/ZIP preset (maksimal 5MB) selain link alightcreative, di web Warung Panel dan bot

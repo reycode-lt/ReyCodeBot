@@ -18,7 +18,8 @@
       "Mute grup: reply/tag member lalu ketik mute (durasi opsional 10m/1h/1d), pesan tipe apa pun dari member ter-mute langsung dihapus bot, unmute lewat reply/tag, listmute buat lihat daftar, tersimpan per grup dan bertahan setelah restart",
       "Getmsg khusus owner: reply pesan lalu ketik getmsg buat isi code di balik pesan (raw message utuh termasuk view once/media, bentuk relayMessage siap salin) tampil sebagai rich message, code terlalu panjang dikirim sebagai file .js",
       "Playch khusus owner: playch <judul lagu> kirim thumbnail + musik opus (ptt + waveform) ke channel, format playch <lagu>, <id_ch> buat channel lain, ambil audio YouTube via yt-dlp bila tersedia atau endpoint play2 + konversi ffmpeg ke opus",
-      "Sendch khusus owner: sendch <teks> kirim teks ke channel, reply foto/video/audio/stiker/dokumen lalu sendch <caption> kirim media itu ke channel (audio diubah jadi opus asli), format sendch <teks>, <id_ch> buat channel lain"
+      "Sendch khusus owner: sendch <teks> kirim teks ke channel, reply foto/video/audio/stiker/dokumen lalu sendch <caption> kirim media itu ke channel (audio diubah jadi opus asli), format sendch <teks>, <id_ch> buat channel lain",
+      "Lyricdev: lyricdev <judul lagu> [start-end] bikin video lirik gaya code editor (lirik diketik jadi baris kode, popup autocomplete, progress bar), contoh lyricdev seize the day avenged sevenfold 0:58-1:25, tanpa rentang diambil 30 detik pertama lirik, rentang 5-60 detik, antre render satu-satu, bisa di grup & chat pribadi"
     ]
   }
 }
