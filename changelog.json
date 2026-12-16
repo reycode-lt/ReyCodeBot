@@ -33,6 +33,7 @@
       "Canvas me dan welcome sekarang pakai desain comic versi 2.0 yang rapi: foto profil besar di lingkaran burst, nama, nomor, bio/sapaan, detail akun/member, panel informasi WhatsApp/grup, kontak wa.me, pengaturan, dan tombol Edit Profil/Baca Aturan Grup. Welcome sekarang ambil PP dari JID nomor hasil LID mapping juga"
     ],
     "ditambahkan": [
+      "WA outbox Warung Panel: bot sender 6285837513050 mengirim OTP register/hubungkan akun dan detail panel dari cpanel (tombol salin username/password/OTP + login, fallback teks biasa)",
       "Game Speedy Dash: ketik dash (alias sonic/speedy/speeddash), game HTML lari landak bisa dimainkan langsung di chat (tombol BOOST & JUMP, kumpulin ring, hindari turret laser merah, boss tiap 50 ring, ada musik & sound, mute persisten), grup & pribadi",
       "Game Dino Runner: ketik dino, game HTML Dino Runner bisa dimainkan langsung di chat (tap layar buat lompat, ada skor & best score), grup & pribadi",
       "Car Display: cardisplay <teks> bikin gambar teks amber nyala di layar display mobil (pakai \\n atau | buat ganti baris, alias cardisp, grup & pribadi)",

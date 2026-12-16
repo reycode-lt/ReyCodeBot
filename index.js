@@ -28,6 +28,7 @@ const { cacheMessage } = require("./system/helper");
 const { handleGroupParticipants } = require("./lib/welcome");
 const { restoreAllJadiBots } = require("./lib/jadibot");
 const { startJadibotBridge } = require("./lib/jadibotbridge");
+const { startWaOutboxBridge } = require("./lib/waoutboxbridge");
 
 const SESSION_DIR = path.join(__dirname, "session");
 const SESSION_BACKUP_DIR = path.join(__dirname, "session-backup");
@@ -340,6 +341,7 @@ async function startBot() {
                     global.__jadibotRestored = true;
                     restoreAllJadiBots(sock).catch(() => {});
                     startJadibotBridge();
+                    startWaOutboxBridge();
                 }
                 const botNumber = decodeJid(sock.user?.id || "").split("@")[0] || "Unknown";
                 const botPushName = sock.user?.name || global.botName || "ReyCodeBot";

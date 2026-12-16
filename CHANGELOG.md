@@ -3,6 +3,7 @@
 ## v1.8.0
 
 ### 🆕 Ditambahkan
+- WA outbox Warung Panel: bot sender 6285837513050 mengirim OTP register/hubungkan akun dan detail panel dari cpanel (tombol salin username/password/OTP + login, fallback teks biasa)
 - Command pay/bayar khusus owner: pay <nominal> <keterangan> kirim tombol pembayaran review_and_pay (BSI, DANA, GoPay), format singkat 15rb bisa, fallback teks daftar pembayaran kalau tombolnya gagal terkirim
 - Game Speedy Dash: ketik dash (alias sonic/speedy/speeddash), game HTML lari landak bisa dimainkan langsung di chat (tombol BOOST & JUMP, kumpulin ring, hindari turret laser merah, boss tiap 50 ring, ada musik & sound, mute persisten), grup & pribadi
 - Game Dino Runner: ketik dino, game HTML Dino Runner bisa dimainkan langsung di chat (tap layar buat lompat, ada skor & best score), grup & pribadi
