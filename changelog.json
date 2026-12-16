@@ -1,6 +1,7 @@
 {
   "1.8.0": {
     "difix": [
+      "Nomor tester Warung Panel boleh minta OTP lagi walau sudah terhubung (khusus tes kirim, pendaftaran final tetap ditolak), bridge bot tetap mengirim OTP tester ke JID nomornya walau onWhatsApp bilang tidak terdaftar",
       "OTP/detail panel Warung Panel: JID tujuan sekarang diresolve lewat onWhatsApp ke LID penerima (bukan nomor bot), nomor sama dengan bot atau tidak terdaftar ditolak jelas, teks biasa dikirim dulu baru tombol salin biar pasti kelihatan",
       "Mode HD Edit AM yang sebelumnya jatuh ke preview",
       "Buffering video hasil Edit AM (streaming Range + faststart)",
@@ -16,6 +17,7 @@
       "me canvas: foto profil sekarang diambil dari JID nomor (participantAlt/LID mapping) bukan cuma LID, nama huruf fancy/emoji dinormalkan biar nggak jadi kotak/? di canvas"
     ],
     "diperbarui": [
+      "TikTok foto sekarang dikirim sebagai carousel: tiap foto jadi kartu geser (Foto 1/N, judul, uploader, tombol Buka Foto), lebih dari 10 foto dibagi beberapa carousel, fallback album/foto biasa kalau carousel gagal, audio tetap dikirim",
       "play2 dikembalikan seperti semula: play2 <judul> (alias spotify/spplay) kirim foto cover + caption info lagu, lalu file MP3-nya (player HTML dihapus)",
       "Kualitas render Edit AM: preview 720x1280 30fps CRF17, final CRF16, HD CRF14 resolusi asli",
       "Hasil editam bot dikirim sebagai dokumen, anti-compress WhatsApp",

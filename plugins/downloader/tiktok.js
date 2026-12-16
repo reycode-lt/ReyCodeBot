@@ -1,5 +1,6 @@
 const { tikdown, searchTikTok } = require("../../lib/tikdown");
 const { parseMentions } = require("../../system/helper");
+const { Carousel, Button } = require("@whiskeysockets/baileys");
 
 const processedLinks = new Map();
 const COOLDOWN_MS = 15000;
@@ -50,6 +51,28 @@ async function sendCustomMessage(sock, jid, content, options = {}) {
     return sock.sendMessage(jid, customContent, options);
 }
 
+
+async function sendPhotoCarousel(sock, m, images, caption, title, uploader) {
+    const chunks = [];
+    for (let i = 0; i < images.length; i += 10) chunks.push(images.slice(i, i + 10));
+    for (let c = 0; c < chunks.length; c++) {
+        const carousel = new Carousel(sock);
+        carousel.setBody(caption);
+        carousel.setFooter(chunks.length > 1 ? `ReyCodeBot • Bagian ${c + 1}/${chunks.length}` : "ReyCodeBot");
+        const cards = chunks[c].map((imgUrl, i) => {
+            const index = c * 10 + i + 1;
+            return new Button(sock)
+                .setTitle(`Foto ${index}/${images.length}`)
+                .setBody(title.length > 120 ? title.slice(0, 117) + "..." : title)
+                .setFooter(uploader)
+                .setImage(imgUrl)
+                .addUrl("Buka Foto", imgUrl);
+        });
+        await carousel.addCard(cards);
+        await carousel.send(m.chat);
+    }
+}
+
 async function processTikTok(sock, m, rawInput, { silentNotFound = false } = {}) {
     const input = String(rawInput || "").trim();
 
@@ -91,41 +114,29 @@ async function processTikTok(sock, m, rawInput, { silentNotFound = false } = {})
         const isImage = res.type === "image" || (Array.isArray(res.images) && res.images.length > 0);
 
         if (isImage) {
-            if (res.images.length === 1) {
-                await sendCustomMessage(
-                    sock,
-                    m.chat,
-                    {
-                        image: { url: res.images[0] },
-                        caption
-                    },
-                    { quoted: m.raw }
-                );
-            } else {
-                const albumMedias = res.images.map((imgUrl, i) => ({
-                    image: { url: imgUrl },
-                    ...(i === 0 ? { caption } : {})
-                }));
-
-                try {
-                    if (typeof sock.sendAlbum === "function") {
-                        await sock.sendAlbum(m.chat, albumMedias, { quoted: m.raw, delay: 500 });
-                    } else if (typeof sock.sendAlbumMessage === "function") {
-                        await sock.sendAlbumMessage(m.chat, albumMedias, { quoted: m.raw, delay: 500 });
-                    } else {
-                        throw new Error("sendAlbum tidak tersedia");
-                    }
-                } catch {
-                    for (let i = 0; i < res.images.length; i++) {
-                        await sendCustomMessage(
-                            sock,
-                            m.chat,
-                            {
-                                image: { url: res.images[i] },
-                                ...(i === 0 ? { caption } : {})
-                            },
-                            { quoted: m.raw }
-                        );
+            try {
+                await sendPhotoCarousel(sock, m, res.images, caption, title, uploader);
+            } catch (carouselError) {
+                console.error("[TIKTOK CAROUSEL ERROR]", carouselError);
+                if (res.images.length === 1) {
+                    await sendCustomMessage(sock, m.chat, { image: { url: res.images[0] }, caption }, { quoted: m.raw });
+                } else {
+                    const albumMedias = res.images.map((imgUrl, i) => ({
+                        image: { url: imgUrl },
+                        ...(i === 0 ? { caption } : {})
+                    }));
+                    try {
+                        if (typeof sock.sendAlbum === "function") {
+                            await sock.sendAlbum(m.chat, albumMedias, { quoted: m.raw, delay: 500 });
+                        } else if (typeof sock.sendAlbumMessage === "function") {
+                            await sock.sendAlbumMessage(m.chat, albumMedias, { quoted: m.raw, delay: 500 });
+                        } else {
+                            throw new Error("sendAlbum tidak tersedia");
+                        }
+                    } catch {
+                        for (let i = 0; i < res.images.length; i++) {
+                            await sendCustomMessage(sock, m.chat, { image: { url: res.images[i] }, ...(i === 0 ? { caption } : {}) }, { quoted: m.raw });
+                        }
                     }
                 }
             }
@@ -202,7 +213,6 @@ module.exports = {
             const trimmed = m.body.trim();
             if (!trimmed) return false;
 
-            // Biarkan handler utama memproses jika pesan diawali prefix command (misal .tt / .tiktok)
             const activePrefix = global.prefix || ".";
             if (activePrefix !== "none" && activePrefix !== "multi" && trimmed.startsWith(activePrefix)) {
                 return false;

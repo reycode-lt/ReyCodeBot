@@ -2,7 +2,11 @@
 
 ## v1.8.0
 
+### 🔄 Diperbarui
+- TikTok foto sekarang dikirim sebagai carousel: tiap foto jadi kartu geser (Foto 1/N, judul, uploader, tombol Buka Foto), lebih dari 10 foto dibagi beberapa carousel, fallback album/foto biasa kalau carousel gagal, audio tetap dikirim
+
 ### 🆕 Ditambahkan
+- Nomor tester Warung Panel boleh minta OTP lagi walau sudah terhubung (khusus tes kirim, pendaftaran final tetap ditolak), bridge bot tetap mengirim OTP tester ke JID nomornya walau onWhatsApp bilang tidak terdaftar
 - OTP/detail panel Warung Panel: JID tujuan diresolve lewat onWhatsApp ke LID penerima (bukan nomor bot), nomor sama dengan bot/tidak terdaftar ditolak jelas, teks biasa dulu baru tombol salin
 - WA outbox Warung Panel: bot memakai sesi WA saat ini mengirim OTP register/hubungkan akun dan detail panel dari cpanel (tombol salin username/password/OTP + login, fallback teks biasa)
 - Command pay/bayar khusus owner: pay <nominal> <keterangan> kirim tombol pembayaran review_and_pay (BSI, DANA, GoPay), format singkat 15rb bisa, fallback teks daftar pembayaran kalau tombolnya gagal terkirim
