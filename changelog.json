@@ -17,6 +17,7 @@
       "me canvas: foto profil sekarang diambil dari JID nomor (participantAlt/LID mapping) bukan cuma LID, nama huruf fancy/emoji dinormalkan biar nggak jadi kotak/? di canvas"
     ],
     "diperbarui": [
+      "AM Finder sekarang pakai lib/amfinder.js sendiri, tidak lagi API orang lain: resolve link TikTok, baca info video, pindai komentar + balasan cari link preset alightcreative/drive/mediafire",
       "Edit AM sekarang bisa link Google Drive XML/ZIP preset (maksimal 5MB) selain link alightcreative, di web Warung Panel dan bot",
       "TikTok foto sekarang dikirim sebagai carousel: tiap foto jadi kartu geser (Foto 1/N, judul, uploader, tombol Buka Foto), lebih dari 10 foto dibagi beberapa carousel, fallback album/foto biasa kalau carousel gagal, audio tetap dikirim",
       "play2 dikembalikan seperti semula: play2 <judul> (alias spotify/spplay) kirim foto cover + caption info lagu, lalu file MP3-nya (player HTML dihapus)",

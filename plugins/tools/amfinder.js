@@ -1,42 +1,6 @@
 const https = require("https");
+const amfinder = require("../../lib/amfinder");
 const { proto, generateWAMessageFromContent, prepareWAMessageMedia } = require("@whiskeysockets/baileys");
-
-const API_URL = "https://apiii-xrina.my.id/search/amfinder";
-
-function requestJSON(url) {
-    return new Promise((resolve, reject) => {
-        const req = https.get(
-            url,
-            {
-                timeout: 45000,
-                headers: {
-                    Accept: "application/json",
-                    "User-Agent": "Mozilla/5.0"
-                }
-            },
-            (res) => {
-                let data = "";
-                res.on("data", (chunk) => {
-                    data += chunk;
-                });
-                res.on("end", () => {
-                    try {
-                        const json = JSON.parse(data);
-                        if (res.statusCode < 200 || res.statusCode >= 300) {
-                            return reject(new Error(`HTTP ${res.statusCode}`));
-                        }
-                        resolve(json);
-                    } catch {
-                        reject(new Error("Respons API tidak valid."));
-                    }
-                });
-            }
-        );
-
-        req.on("timeout", () => req.destroy(new Error("Request timeout.")));
-        req.on("error", reject);
-    });
-}
 
 function fetchBuffer(url) {
     return new Promise((resolve, reject) => {
@@ -97,14 +61,7 @@ module.exports = {
 
             await m.react("🔍");
 
-            const response = await requestJSON(`${API_URL}?url=${encodeURIComponent(targetUrl)}`);
-
-            if (!response.status || !response.data) {
-                await m.react("❌");
-                return m.reply("❌ Gagal memindai komentar video tersebut. Pastikan link valid dan tidak privat.");
-            }
-
-            const d = response.data;
+            const d = await amfinder(targetUrl);
             const presets = Array.isArray(d.presetLinks) ? d.presetLinks : [];
             const scannedComments = d.scanned?.comments ?? d.video?.stats?.comments ?? 0;
             const scannedReplies = d.scanned?.replies ?? 0;
