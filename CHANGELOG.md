@@ -3,6 +3,7 @@
 ## v1.8.0
 
 ### 🔄 Diperbarui
+- AM Finder sekarang otomatis lewat amfinder.web.id: bot menyelesaikan handshake + proof-of-work situsnya sendiri lalu memanggil /api/find (SSE) buat ambil preset dari deskripsi/bio/komentar creator TikTok dan YouTube, hasil didedupe per file Drive, kalau situsnya gagal otomatis fallback ke scraper lib/amfinder.js sendiri + paste komentar
 - AM Finder alternatif kalau komentar TikTok diblokir dari server bot: bot ambil link bio creator dari profil (link preset di halaman bio ikut dipindai), kalau tetap tidak ketemu bot minta paste komentar creator dalam 5 menit lalu link preset XML/ZIP/Drive-nya langsung diambil dan dikasih tombol Buka/Salin, fallback mobile sekarang paralel biar tidak lama
 - AM Finder: komentar diambil lewat API web TikTok bertanda tangan SDK TikTok sendiri (fallback mobile), komentar creator/pinned + balasannya diprioritaskan, link XML/ZIP/Drive/MediaFire dari creator langsung diterima walau tanpa kata preset/https, cookie TikTok sendiri bisa diisi lewat global.tiktokCookie di config kalau TikTok minta login
 - AM Finder sekarang pakai lib/amfinder.js sendiri, tidak lagi API orang lain: resolve link TikTok, baca info video, pindai komentar + balasan cari link preset alightcreative/drive/mediafire

@@ -182,17 +182,17 @@ module.exports = {
             if (!targetUrl) {
                 return m.reply(
                     `🎬 *ALIGHT MOTION PRESET FINDER*\n\n` +
-                    `Mencari link preset AM dari deskripsi, komentar creator, dan link bio creator TikTok.\n\n` +
+                    `Mencari link preset AM dari deskripsi, komentar creator, dan link bio creator TikTok/YouTube, otomatis.\n\n` +
                     `Contoh penggunaan:\n` +
                     `• *${prefix + command} https://vt.tiktok.com/ZSsYHr47J/*\n` +
                     `• Reply pesan yang berisi link TikTok dengan *${prefix + command}*\n` +
                     `• Reply komentar creator yang berisi link preset dengan *${prefix + command}*`
                 );
             }
-            if (!/tiktok\.com/i.test(targetUrl)) {
+            if (!/tiktok\.com|youtube\.com|youtu\.be/i.test(targetUrl)) {
                 const presets = pastedPresets(rawInput, "");
                 if (presets.length) return sendPresets(sock, m, "-", presets, "");
-                return m.reply("⚠️ Link itu bukan TikTok dan tidak ada link preset yang dikenali.");
+                return m.reply("⚠️ Link itu bukan TikTok/YouTube dan tidak ada link preset yang dikenali.");
             }
             await m.react("🔍");
             const d = await amfinder(targetUrl);
