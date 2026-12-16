@@ -1,6 +1,6 @@
 {
   "name": "reycodebots",
-  "version": "1.8.0",
+  "version": "2.0.0",
   "description": "WhatsApp Bot CommonJS (Pterodactyl & Termux) — By Muse Agent Uploaded",
   "license": "MIT",
   "main": "index.js",

@@ -9,7 +9,7 @@
 Bot WhatsApp serba bisa buat grup dan chat pribadi: edit video Alight Motion,
 HD gambar, sound sticker, jualan panel, nokos, sampai penjaga grup otomatis.
 
-![Version](https://img.shields.io/badge/version-1.8.0-blue?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-2.0.0-blue?style=for-the-badge)
 ![Node](https://img.shields.io/badge/Node.js-%3E%3D18-339933?style=for-the-badge&logo=node.js&logoColor=white)
 ![Baileys](https://img.shields.io/badge/Baileys-ReyCodeBaileys-purple?style=for-the-badge)
 ![Platform](https://img.shields.io/badge/Pterodactyl%20%26%20Termux-ready-orange?style=for-the-badge)
