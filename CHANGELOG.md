@@ -24,3 +24,4 @@
 - Nomor tester Warung Panel boleh minta OTP lagi walau sudah terhubung (khusus tes kirim, pendaftaran final tetap ditolak)
 - Cekidch diperbaiki: cekidch <link channel> sekarang ambil metadata lewat query MEX manual + parser format Argo (nama channel, ID channel, tombol copy ID), tidak lagi pecah JSON.parse di newsletterMetadata
 - RVO diperbaiki: reply pesan view once lalu ketik rvo sekarang memakai sendRvo ReyCodeBaileys (platform Android saat login, raw view once ditangkap dan disimpan terbatas 3 hari), media dikirim ulang sebagai foto/video/audio/sticker/dokumen biasa, thumbnail fallback berlabel jelas kalau media penuh gagal
+- Lyricdev sekarang kirim hasil sebagai pesan video biasa yang langsung bisa diputar, bukan dokumen MP4

@@ -65,10 +65,10 @@ async function processQueue() {
         await sock.sendMessage(
             m.chat,
             {
-                document: video,
+                video,
                 mimetype: "video/mp4",
-                fileName: `lyricdev-${String(result.title || "lagu").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48) || "lagu"}.mp4`,
-                caption
+                caption,
+                gifPlayback: false
             },
             { quoted: m.raw }
         );
