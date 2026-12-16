@@ -2,8 +2,6 @@ const https = require("https");
 const amfinder = require("../../lib/amfinder");
 const { proto, generateWAMessageFromContent, prepareWAMessageMedia } = require("@whiskeysockets/baileys");
 
-const sessions = new Map();
-
 function fetchBuffer(url) {
     return new Promise((resolve, reject) => {
         const req = https.get(
@@ -37,32 +35,6 @@ function fetchBuffer(url) {
 function extractUrl(input = "") {
     const match = String(input).match(/https?:\/\/[^\s]+/i);
     return match ? match[0] : null;
-}
-
-function sessionKey(m) {
-    return `${m.chat}|${m.sender || m.chat}`;
-}
-
-function getSession(m) {
-    const key = sessionKey(m);
-    const session = sessions.get(key);
-    if (!session) return null;
-    if (Date.now() > session.expires) {
-        sessions.delete(key);
-        return null;
-    }
-    return session;
-}
-
-function pastedPresets(text, author) {
-    if (!amfinder.extractPresetLinks) return [];
-    return amfinder.extractPresetLinks(String(text || ""), {
-        title: "Preset Alight Motion",
-        source: "Komentar creator",
-        detail: author ? `@${author}` : "Paste komentar",
-        byAuthor: true,
-        username: author || ""
-    });
 }
 
 async function sendPresets(sock, m, author, presets, scannedText) {
@@ -157,24 +129,6 @@ module.exports = {
     command: ["amfinder", "presetam", "caripreset", "am"],
     category: "Tools",
 
-    async before(sock, m) {
-        if (!m || m.fromMe || !m.body) return false;
-        const session = getSession(m);
-        if (!session) return false;
-        const body = String(m.body).trim();
-        if (/^[.!/]?(amfinder|presetam|caripreset|am|editam)\b/i.test(body)) return false;
-        if (/^(batal|cancel)$/i.test(body)) {
-            sessions.delete(sessionKey(m));
-            await m.reply("✅ Sesi amfinder dibatalin ya.");
-            return true;
-        }
-        const presets = pastedPresets(body, session.author);
-        if (!presets.length) return false;
-        sessions.delete(sessionKey(m));
-        await sendPresets(sock, m, session.author, presets, "");
-        return true;
-    },
-
     async run(sock, m, { text, prefix, command }) {
         try {
             const rawInput = text || m.quoted?.text || "";
@@ -185,14 +139,11 @@ module.exports = {
                     `Mencari link preset AM dari deskripsi, komentar creator, dan link bio creator TikTok/YouTube, otomatis.\n\n` +
                     `Contoh penggunaan:\n` +
                     `• *${prefix + command} https://vt.tiktok.com/ZSsYHr47J/*\n` +
-                    `• Reply pesan yang berisi link TikTok dengan *${prefix + command}*\n` +
-                    `• Reply komentar creator yang berisi link preset dengan *${prefix + command}*`
+                    `• Reply pesan yang berisi link TikTok dengan *${prefix + command}*`
                 );
             }
             if (!/tiktok\.com|youtube\.com|youtu\.be/i.test(targetUrl)) {
-                const presets = pastedPresets(rawInput, "");
-                if (presets.length) return sendPresets(sock, m, "-", presets, "");
-                return m.reply("⚠️ Link itu bukan TikTok/YouTube dan tidak ada link preset yang dikenali.");
+                return m.reply("⚠️ Link itu bukan TikTok/YouTube.");
             }
             await m.react("🔍");
             const d = await amfinder(targetUrl);
@@ -202,23 +153,14 @@ module.exports = {
             if (presets.length) {
                 return sendPresets(sock, m, d.author, presets, `${scannedComments} komen • ${scannedReplies} balasan`);
             }
-            sessions.set(sessionKey(m), { author: d.author || "", expires: Date.now() + 5 * 60 * 1000 });
             await m.react("⚠️");
-            const bioLine = d.creator?.bioLink ? `\n🔗 *Link bio creator:* ${d.creator.bioLink}\n` : "";
-            const reason = d.blocked
-                ? `TikTok memblokir pengambilan komentar dari server bot, jadi komentar creator tidak bisa dibaca langsung.`
-                : `Tidak ditemukan link preset di deskripsi, komentar, dan link bio creator.`;
+            const bioLine = d.creator?.bioLink ? `\n🔗 *Link bio creator:* ${d.creator.bioLink}` : "";
             return m.reply(
                 `⚠️ *Preset Belum Ketemu*\n\n` +
                 `• *Author:* @${d.author || "-"}\n` +
-                `• *Dipindai:* ${scannedComments} komentar & ${scannedReplies} balasan\n` +
+                `• *Dipindai:* ${scannedComments} komentar & ${scannedReplies} balasan` +
                 bioLine +
-                `\n${reason}\n\n` +
-                `Cara lain yang pasti bisa:\n` +
-                `1. Buka video itu di aplikasi TikTok\n` +
-                `2. Buka komentar creator yang berisi link preset, lalu copy komentarnya\n` +
-                `3. Paste komentarnya di sini, tidak perlu reply, dalam 5 menit\n\n` +
-                `Bot langsung ambil link presetnya. Batalin pakai *batal*.`
+                `\n\nTidak ditemukan link preset di deskripsi, komentar, dan link bio creator.`
             );
         } catch (err) {
             console.error("[AMFINDER ERROR]", err);

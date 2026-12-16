@@ -1,7 +1,6 @@
 {
   "1.8.0": {
     "difix": [
-      "AM Finder: komentar sekarang diambil lewat API web TikTok bertanda tangan SDK TikTok sendiri (X-Dynosaur/msToken/X-Bogus/X-Gnarly) dengan fallback endpoint mobile, komentar creator/pinned diprioritaskan termasuk balasannya, link XML/ZIP/Drive/MediaFire dari creator langsung diterima walau tanpa kata preset dan walau link-nya tanpa https://, cookie TikTok sendiri bisa diisi lewat global.tiktokCookie di config kalau TikTok minta login",
       "Nomor tester Warung Panel boleh minta OTP lagi walau sudah terhubung (khusus tes kirim, pendaftaran final tetap ditolak), bridge bot tetap mengirim OTP tester ke JID nomornya walau onWhatsApp bilang tidak terdaftar",
       "OTP/detail panel Warung Panel: JID tujuan sekarang diresolve lewat onWhatsApp ke LID penerima (bukan nomor bot), nomor sama dengan bot atau tidak terdaftar ditolak jelas, teks biasa dikirim dulu baru tombol salin biar pasti kelihatan",
       "Mode HD Edit AM yang sebelumnya jatuh ke preview",
@@ -18,9 +17,7 @@
       "me canvas: foto profil sekarang diambil dari JID nomor (participantAlt/LID mapping) bukan cuma LID, nama huruf fancy/emoji dinormalkan biar nggak jadi kotak/? di canvas"
     ],
     "diperbarui": [
-      "AM Finder sekarang otomatis lewat amfinder.web.id: bot menyelesaikan handshake + proof-of-work situsnya sendiri lalu memanggil /api/find (SSE) buat ambil preset dari deskripsi/bio/komentar creator TikTok dan YouTube, hasil didedupe per file Drive, kalau situsnya gagal otomatis fallback ke scraper lib/amfinder.js sendiri + paste komentar",
-      "AM Finder alternatif kalau komentar TikTok diblokir dari server bot: bot ambil link bio creator dari profil (link preset di halaman bio ikut dipindai), kalau tetap tidak ketemu bot minta paste komentar creator dalam 5 menit lalu link preset XML/ZIP/Drive-nya langsung diambil dan dikasih tombol Buka/Salin, fallback mobile sekarang paralel biar tidak lama",
-      "AM Finder sekarang pakai lib/amfinder.js sendiri, tidak lagi API orang lain: resolve link TikTok, baca info video, pindai komentar + balasan cari link preset alightcreative/drive/mediafire",
+      "AM Finder sekarang cuma pakai API amfinder.web.id: bot/Warung Panel menyelesaikan handshake + proof-of-work situsnya lalu memanggil /api/find (SSE) buat ambil preset dari deskripsi/bio/komentar creator TikTok dan YouTube, hasil didedupe per file Drive, scraper fallback dan paste komentar dihapus",
       "Edit AM sekarang bisa link Google Drive XML/ZIP preset (maksimal 5MB) selain link alightcreative, di web Warung Panel dan bot",
       "TikTok foto sekarang dikirim sebagai carousel: tiap foto jadi kartu geser (Foto 1/N, judul, uploader, tombol Buka Foto), lebih dari 10 foto dibagi beberapa carousel, fallback album/foto biasa kalau carousel gagal, audio tetap dikirim",
       "play2 dikembalikan seperti semula: play2 <judul> (alias spotify/spplay) kirim foto cover + caption info lagu, lalu file MP3-nya (player HTML dihapus)",
