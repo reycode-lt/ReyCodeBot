@@ -18,7 +18,7 @@ function safeJsonReplacer(_key, value) {
 
 module.exports = {
     name: "Inspect Message",
-    command: ["^", "inspect", "getmsg"],
+    command: ["^", "inspect", "inpect"],
     category: "Owner",
     ownerOnly: true,
 
