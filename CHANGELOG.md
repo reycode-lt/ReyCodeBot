@@ -13,6 +13,8 @@
 - Sendch khusus owner: sendch <teks> kirim teks ke channel, reply foto/video/audio/stiker/dokumen lalu sendch <caption> kirim media itu ke channel (audio diubah jadi opus asli), format sendch <teks>, <id_ch> buat channel lain
 - Lyricdev: lyricdev <judul lagu> [start-end] bikin video lirik gaya code editor (lirik diketik jadi baris kode, popup autocomplete, progress bar), contoh lyricdev seize the day avenged sevenfold 0:58-1:25, tanpa rentang diambil 30 detik pertama lirik, rentang 5-60 detik, antre render satu-satu, bisa di grup & chat pribadi
 
+- TempMail: tempmail tampilkan single-select pilih domain (5 domain ReyCode) plus Auto acak, tempmail <nama> buat nama custom lalu pilih domain, tempmail <nama>@<domain> langsung jadi, cekinbox lihat email masuk alamat terakhir (isi email terbaru + kode OTP ditonjolkan), bisa di grup & chat pribadi
+
 ### 🔄 Diperbarui
 - Edit AM sekarang bisa link Google Drive XML/ZIP preset (maksimal 5MB) selain link alightcreative, di web Warung Panel dan bot
 - TikTok foto sekarang dikirim sebagai carousel: tiap foto jadi kartu geser (Foto 1/N, judul, uploader, tombol Buka Foto), lebih dari 10 foto dibagi beberapa carousel, fallback album/foto biasa kalau carousel gagal, audio tetap dikirim
