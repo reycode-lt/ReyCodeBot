@@ -3,7 +3,7 @@
 ## v2.0.0
 
 ### 🆕 Ditambahkan
-- Scrape khusus owner: scrape <link>,home,search,download ambil daftar konten home, hasil search (tambah kata kunci di akhir), dan link download/media dari situs publik biasa, tambah code buat terima file scrape.js siap run (node scrape.js home/search/download), situs dewasa dan host lokal/IP privat diblokir
+- Scrape khusus owner: scrape <link>,api,home,search,download ambil endpoint API publik dari halaman/JS situs (termasuk wp-json), pakai endpoint itu buat home/search/download dan cuma fallback parse HTML kalau API tidak ketemu, tambah code buat terima file scrape.js siap run dengan endpoint tertanam (node scrape.js api/home/search/download), situs dewasa, host lokal/IP privat, dan login/paywall diblokir
 - AM Finder: amfinder <link TikTok/YouTube> cari link preset Alight Motion otomatis dari deskripsi/bio/komentar creator (XML/ZIP/Drive/alightcreative, creator diprioritaskan), cuma pakai API amfinder.web.id
 - Command pay/bayar khusus owner: pay <nominal> <keterangan> kirim tombol pembayaran review_and_pay (BSI, DANA, GoPay), format singkat 15rb bisa, fallback teks daftar pembayaran kalau tombolnya gagal terkirim
 - WA outbox Warung Panel: bot memakai sesi WA saat ini mengirim OTP register/hubungkan akun dan detail panel dari cpanel (tombol salin username/password/OTP + login, fallback teks biasa)

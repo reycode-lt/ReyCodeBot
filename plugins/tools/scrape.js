@@ -4,17 +4,20 @@ const cooldown = new Map();
 
 function usage(prefix, command) {
     return (
-        `🕷️ *SCRAPER GENERIK*\n\n` +
+        `🕷️ *SCRAPER API ENDPOINT*\n\n` +
         `Format:\n` +
         `• *${prefix + command} <link>,home*\n` +
         `• *${prefix + command} <link>,search <kata>*\n` +
         `• *${prefix + command} <link>,download*\n` +
         `• *${prefix + command} <link>,home,search,download <kata>*\n` +
+        `• *${prefix + command} <link>,api*\n` +
         `• *${prefix + command} <link>,code,home,search,download*\n\n` +
         `Contoh:\n` +
         `• *${prefix + command} https://example.com,home*\n` +
         `• *${prefix + command} https://id.wikipedia.org,search kucing*\n` +
+        `• *${prefix + command} https://pokeapi.co,api,home*\n` +
         `• *${prefix + command} https://example.com,code,home,search,download*\n\n` +
+        `Bot mencari endpoint API publik dari halaman/JS situs, memakai endpoint itu untuk home/search/download, dan hanya fallback parse HTML kalau API tidak ketemu.\n\n` +
         `Hanya situs publik biasa. Situs dewasa, host lokal/IP privat, dan halaman login/paywall tidak didukung.`
     );
 }
@@ -25,7 +28,7 @@ function formatItems(items, emptyText) {
 }
 
 module.exports = {
-    name: "Scraper Generik",
+    name: "Scraper API Endpoint",
     command: ["scrape", "scraper", "scrap"],
     category: "Tools",
     ownerOnly: true,
@@ -40,13 +43,26 @@ module.exports = {
         try {
             await scraper.assertSafeUrl(input.url);
             if (input.extraUrl) await scraper.assertSafeUrl(input.extraUrl);
-            const sections = [`🕷️ *SCRAPER GENERIK*\n🌐 ${input.url}`];
+            const sections = [`🕷️ *SCRAPER API ENDPOINT*\n🌐 ${input.url}`];
             for (const action of input.actions) {
                 if (action === "code") continue;
+                if (action === "api") {
+                    const result = await scraper.scrapeApi(input.url);
+                    const valid = result.endpoints.filter((endpoint) => endpoint.valid);
+                    const found = result.endpoints.slice(0, 15);
+                    sections.push(
+                        `🔌 *API ENDPOINT*\n📌 *${result.title}*\n` +
+                        (found.length ? found.map((endpoint, index) =>
+                            `${index + 1}. ${endpoint.valid ? "✅" : "•"} *${endpoint.method} ${endpoint.kind}* (${endpoint.source})\n${endpoint.url}` +
+                            (endpoint.keys?.length ? `\nKeys: ${endpoint.keys.join(", ")}` : "")
+                        ).join("\n\n") : "Tidak ada endpoint API publik yang terbaca dari halaman/JS situs ini.") +
+                        `\n\nEndpoint valid JSON publik: ${valid.length}/${result.endpoints.length}`
+                    );
+                }
                 if (action === "home") {
                     const result = await scraper.scrapeHome(input.url);
                     sections.push(
-                        `🏠 *HOME*\n📌 *${result.title}*` +
+                        `🏠 *HOME*\n📌 *${result.title}*\n${result.source === "api" ? `🔌 API: ${result.endpoint}` : "🌐 Sumber: HTML (API tidak ketemu)"}` +
                         (result.description ? `\n${result.description}` : "") +
                         `\n\n${formatItems(result.items, "Tidak ada daftar link/konten yang terbaca dari halaman ini.")}`
                     );
@@ -68,7 +84,7 @@ module.exports = {
                         );
                     } else {
                         sections.push(
-                            `🔎 *SEARCH: ${result.query}*\n${result.searchUrl}\n\n` +
+                            `🔎 *SEARCH: ${result.query}*\n${result.source === "api" ? `🔌 API: ${result.endpoint}\n` : "🌐 Sumber: HTML (API tidak ketemu)\n"}${result.searchUrl}\n\n` +
                             formatItems(result.items, "Tidak ada hasil yang terbaca. Situsnya mungkin pakai JavaScript/login atau pola search berbeda.")
                         );
                     }
@@ -77,7 +93,7 @@ module.exports = {
                     const target = input.extraUrl || input.url;
                     const result = await scraper.scrapeDownload(target);
                     sections.push(
-                        `📥 *DOWNLOAD*\n📌 *${result.title}*\n${result.url}\n\n` +
+                        `📥 *DOWNLOAD*\n📌 *${result.title}*\n${result.source === "api" ? `🔌 API: ${result.endpoint}` : "🌐 Sumber: HTML (API tidak ketemu)"}\n${result.url}\n\n` +
                         formatItems(result.items, "Tidak ada link download/media publik yang terbaca dari halaman ini.")
                     );
                 }
@@ -86,14 +102,15 @@ module.exports = {
             if (output.length > 12000) output = output.slice(0, 12000) + "\n\n...hasil dipotong, persempit aksinya.";
             await m.reply(output);
             if (input.actions.includes("code")) {
-                const code = scraper.generateCode(input.url, input.actions);
+                const discovered = await scraper.scrapeApi(input.url).catch(() => ({ endpoints: [] }));
+                const code = scraper.generateCode(input.url, input.actions, discovered.endpoints);
                 await sock.sendMessage(m.chat, {
                     document: Buffer.from(code, "utf8"),
                     fileName: "scrape.js",
                     mimetype: "application/javascript",
                     caption:
                         `💻 *CODE SCRAPER*\n\nInstall:\nnpm i axios cheerio\n\nCara run:\n` +
-                        `node scrape.js home\nnode scrape.js search kucing\nnode scrape.js download`
+                        `node scrape.js api\nnode scrape.js home\nnode scrape.js search kucing\nnode scrape.js download`
                 }, { quoted: m.raw });
             }
             await m.react("✅");
