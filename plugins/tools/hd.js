@@ -1,158 +1,78 @@
-const fs = require("fs");
-const os = require("os");
-const path = require("path");
-const crypto = require("crypto");
-const { execFile } = require("child_process");
-const {
-    downloadContentFromMessage,
-    downloadMediaMessage
-} = require("@whiskeysockets/baileys");
+const { proto, generateWAMessageFromContent } = require("@whiskeysockets/baileys");
+const { postForm, downloadResult } = require("../../lib/reycodeapi");
+const { isImageTarget, getImageBuffer } = require("../../lib/waimage");
 
-const active = new Map();
-const cooldownUntil = new Map();
-const MAX_DIM = 4096;
-const MAX_BYTES = 15 * 1024 * 1024;
-const COOLDOWN_MS = 10000;
+const sessions = new Map();
+const active = new Set();
 
-function getFfmpegPath() {
-    try {
-        return require("ffmpeg-static") || "ffmpeg";
-    } catch {
-        return "ffmpeg";
-    }
+function sessionKey(m) {
+    return `${m.chat}|${m.sender || m.chat}`;
 }
 
-function detectFormat(buf) {
-    if (buf.length > 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return "png";
-    if (buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8) return "jpg";
-    if (buf.length > 12 && buf.subarray(0, 4).toString() === "RIFF" && buf.subarray(8, 12).toString() === "WEBP") return "webp";
-    return null;
-}
-
-function imageSize(buf, format) {
+async function sendMultiplierSelect(sock, m) {
+    const caption = "🖼️ *HD GAMBAR*\n\nPilih mau di-HD-in berapa kali ya, tap tombol di bawah.";
+    const rows = [
+        { title: "✨ HD 2x", description: "Perbesar 2 kali lipat", id: "hd pilih 2" },
+        { title: "🔥 HD 4x", description: "Perbesar 4 kali lipat", id: "hd pilih 4" }
+    ];
     try {
-        if (format === "png") {
-            return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
-        }
-        if (format === "jpg") {
-            let offset = 2;
-            while (offset + 9 < buf.length) {
-                if (buf[offset] !== 0xff) break;
-                const marker = buf[offset + 1];
-                const length = buf.readUInt16BE(offset + 2);
-                if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
-                    return { width: buf.readUInt16BE(offset + 7), height: buf.readUInt16BE(offset + 5) };
+        const interactiveMsg = generateWAMessageFromContent(
+            m.chat,
+            {
+                viewOnceMessage: {
+                    message: {
+                        messageContextInfo: { deviceListMetadata: {}, deviceListMetadataVersion: 2 },
+                        interactiveMessage: proto.Message.InteractiveMessage.create({
+                            header: { hasMediaAttachment: false },
+                            body: { text: caption },
+                            footer: { text: `Powered by ${global.ownerName || "ReyCodeDGTL"}` },
+                            nativeFlowMessage: {
+                                buttons: [{
+                                    name: "single_select",
+                                    buttonParamsJson: JSON.stringify({
+                                        title: "🖼️ Pilih HD",
+                                        sections: [{ title: "Multiplier", rows }]
+                                    })
+                                }]
+                            },
+                            contextInfo: { mentionedJid: [m.sender] }
+                        })
+                    }
                 }
-                offset += 2 + length;
-            }
-        }
-        if (format === "webp") {
-            const chunk = buf.subarray(12, 16).toString();
-            if (chunk === "VP8X") {
-                return {
-                    width: 1 + buf.readUIntLE(24, 3),
-                    height: 1 + buf.readUIntLE(27, 3)
-                };
-            }
-            if (chunk === "VP8L") {
-                const bits = buf.readUInt32LE(21);
-                return { width: 1 + (bits & 0x3fff), height: 1 + ((bits >> 14) & 0x3fff) };
-            }
-            if (chunk === "VP8 ") {
-                return { width: buf.readUInt16LE(26) & 0x3fff, height: buf.readUInt16LE(28) & 0x3fff };
-            }
-        }
-    } catch {}
-    return null;
-}
-
-async function getImageBuffer(sock, target) {
-    if (!target) return null;
-    if (typeof target.download === "function") {
-        try {
-            const buf = await target.download();
-            if (buf && Buffer.isBuffer(buf) && buf.length > 0) return buf;
-        } catch {}
-    }
-    const rawMsg = target.message || target.msg || target;
-    let mtype = String(target.mtype || target.type || "").replace(/message/i, "").toLowerCase();
-    if (/sticker|webp/.test(mtype)) mtype = "sticker";
-    else if (/document/.test(mtype)) mtype = "document";
-    else mtype = "image";
-    const innerMedia =
-        rawMsg?.[`${mtype}Message`] ||
-        rawMsg?.imageMessage ||
-        rawMsg?.stickerMessage ||
-        rawMsg?.documentMessage ||
-        target.msg ||
-        rawMsg;
-    if (innerMedia && (innerMedia.directPath || innerMedia.url) && innerMedia.mediaKey) {
-        try {
-            const stream = await downloadContentFromMessage(innerMedia, mtype);
-            const chunks = [];
-            for await (const chunk of stream) chunks.push(chunk);
-            const buf = Buffer.concat(chunks);
-            if (buf && buf.length > 0) return buf;
-        } catch {}
-    }
-    try {
-        const realMsg = target.raw || { message: rawMsg, key: target.key || {} };
-        const buf = await downloadMediaMessage(
-            realMsg,
-            "buffer",
-            {},
-            { reuploadRequest: sock?.updateMediaMessage }
+            },
+            { quoted: m.raw }
         );
-        if (buf && Buffer.isBuffer(buf) && buf.length > 0) return buf;
-    } catch {}
-    return null;
+        await sock.relayMessage(m.chat, interactiveMsg.message, { messageId: interactiveMsg.key.id });
+    } catch (err) {
+        console.error("[HD SELECT ERROR]", err);
+        await m.reply(caption + "\n\n• *hd pilih 2*\n• *hd pilih 4*");
+    }
 }
 
-function runFfmpeg(args) {
-    return new Promise((resolve, reject) => {
-        execFile(getFfmpegPath(), args, { timeout: 120000, maxBuffer: 1024 * 1024 * 4 }, (err, stdout, stderr) => {
-            if (err) reject(new Error(String(stderr || err.message).slice(-500)));
-            else resolve(stdout);
-        });
-    });
-}
-
-async function upscale(inputBuffer, format, size) {
-    const maxDim = Math.max(size.width, size.height);
-    let factor = maxDim < 800 ? 4 : 2;
-    factor = Math.min(factor, MAX_DIM / maxDim);
-    if (factor < 1) factor = 1;
-    const outWidth = Math.max(2, Math.round(size.width * factor / 2) * 2);
-    const outHeight = Math.max(2, Math.round(size.height * factor / 2) * 2);
-    const outFormat = format === "jpg" ? "jpg" : "png";
-    const id = crypto.randomBytes(6).toString("hex");
-    const inPath = path.join(os.tmpdir(), `hd-in-${id}.${format}`);
-    const outPath = path.join(os.tmpdir(), `hd-out-${id}.${outFormat}`);
-    const jpgPath = path.join(os.tmpdir(), `hd-out-${id}.jpg`);
+async function generate(sock, m, imageBuffer, multiplier) {
+    const sender = m.sender || m.chat;
+    if (active.has(sender)) return m.reply("⏳ Sabar ya, gambar sebelumnya masih diproses.");
+    active.add(sender);
     try {
-        fs.writeFileSync(inPath, inputBuffer);
-        const filter = `hqdn3d=1:1:2:2,scale=${outWidth}:${outHeight}:flags=lanczos,unsharp=5:5:0.8:5:5:0.4`;
-        const encode = async (target, quality) => {
-            const args = ["-y", "-i", inPath, "-vf", filter, "-frames:v", "1"];
-            if (target.endsWith(".jpg")) args.push("-q:v", String(quality));
-            args.push(target);
-            await runFfmpeg(args);
-            return fs.readFileSync(target);
-        };
-        let result = await encode(outPath, 2);
-        let resultFormat = outFormat;
-        if (result.length > MAX_BYTES && resultFormat === "png") {
-            result = await encode(jpgPath, 3);
-            resultFormat = "jpg";
-        }
-        if (result.length > MAX_BYTES && resultFormat === "jpg") {
-            result = await encode(jpgPath, 6);
-        }
-        return { buffer: result, format: resultFormat, width: outWidth, height: outHeight, factor };
+        await m.react("⏳");
+        await sock.sendMessage(m.chat, { text: `⏳ Lagi di-HD-in ${multiplier}x gambarnya...` }, { quoted: m.raw });
+        const result = await postForm("/tools/hd", { multiplier }, imageBuffer);
+        const buffer = await downloadResult(result);
+        const mime = result.mime || "image/jpeg";
+        const ext = mime.includes("png") ? "png" : mime.includes("webp") ? "webp" : "jpg";
+        await sock.sendMessage(m.chat, {
+            document: buffer,
+            mimetype: mime,
+            fileName: `hd-${multiplier}x.${ext}`,
+            caption: `✅ *HD ${multiplier}x selesai!*`
+        }, { quoted: m.raw });
+        await m.react("✅");
+    } catch (err) {
+        console.error("[HD ERROR]", err);
+        await m.react("❌");
+        return m.reply(`❌ Gagal HD gambar:\n${err.message || String(err)}`);
     } finally {
-        for (const file of [inPath, outPath, jpgPath]) {
-            try { fs.unlinkSync(file); } catch {}
-        }
+        active.delete(sender);
     }
 }
 
@@ -160,86 +80,38 @@ module.exports = {
     name: "HD Gambar",
     command: ["hd", "hdkan", "upscale"],
     category: "Tools",
-    description: "Perbesar & pertajam gambar. Reply foto + hd, bisa di chat pribadi & grup",
+    description: "HD gambar 2x/4x pakai ReyCode API. Reply foto + hd, pilih single select",
 
-    async run(sock, m, { prefix, command }) {
+    async run(sock, m, { text, prefix, command }) {
+        const raw = String(text || "").trim().toLowerCase();
+        const pilih = raw.match(/^pilih\s+(2|4)$/);
+        if (pilih) {
+            const key = sessionKey(m);
+            const session = sessions.get(key);
+            if (!session || Date.now() > session.expires) {
+                sessions.delete(key);
+                return m.reply(`⚠️ Sesinya sudah habis, reply foto lalu ketik *${prefix + command}* lagi ya.`);
+            }
+            sessions.delete(key);
+            return generate(sock, m, session.imageBuffer, Number(pilih[1]));
+        }
         const target = m.quoted || m;
-        const mime = String(target.msg?.mimetype || target.mtype || "").toLowerCase();
-        const isImage =
-            target.isImage ||
-            target.isSticker ||
-            /image\/(jpe?g|png|webp)/.test(mime);
-
-        if (!isImage) {
+        if (!isImageTarget(target)) {
             return m.reply(
                 `🖼️ *HD GAMBAR*\n\n` +
                 `Cara pakai:\n` +
                 `• Reply foto lalu ketik *${prefix + command}*\n` +
                 `• Atau kirim foto dengan caption *${prefix + command}*\n` +
+                `Habis itu pilih HD 2x atau 4x dari single select.\n` +
                 `Bisa di chat pribadi & grup.`
             );
         }
-
-        const sender = m.sender || m.chat;
-        if (active.has(sender)) {
-            return m.reply("⏳ Sabar sayang, gambar sebelumnya masih diproses.");
-        }
-        const wait = (cooldownUntil.get(sender) || 0) - Date.now();
-        if (wait > 0) {
-            return m.reply(`⏳ Tunggu ${Math.ceil(wait / 1000)} detik lagi ya.`);
-        }
-        active.set(sender, true);
-
-        let progressKey = null;
-        try {
-            await m.react("⏳");
-            const sent = await sock.sendMessage(
-                m.chat,
-                { text: "⏳ Lagi di-HD-in gambarnya..." },
-                { quoted: m.raw }
-            );
-            progressKey = sent?.key || null;
-
-            const inputBuffer = await getImageBuffer(sock, target);
-            if (!inputBuffer || !inputBuffer.length) {
-                throw new Error("Gagal mengunduh gambar dari WhatsApp. Pastikan media belum expired.");
-            }
-            const format = detectFormat(inputBuffer);
-            const size = format ? imageSize(inputBuffer, format) : null;
-            if (!format || !size || !size.width || !size.height) {
-                throw new Error("Format gambar tidak dikenali. Kirim foto JPG/PNG/WebP ya.");
-            }
-
-            const result = await upscale(inputBuffer, format, size);
-            const caption =
-                `✅ *HD selesai!*\n` +
-                `${size.width}x${size.height} → ${result.width}x${result.height}` +
-                (result.factor > 1 ? ` (${result.factor % 1 === 0 ? result.factor : result.factor.toFixed(1)}x)` : " (sudah besar, dipertajam saja)");
-
-            await sock.sendMessage(
-                m.chat,
-                {
-                    document: result.buffer,
-                    mimetype: result.format === "jpg" ? "image/jpeg" : "image/png",
-                    fileName: `hd-${result.width}x${result.height}.${result.format}`,
-                    caption
-                },
-                { quoted: m.raw }
-            );
-
-            if (progressKey) {
-                try {
-                    await sock.sendMessage(m.chat, { text: "✅ HD selesai, hasilnya di bawah ya 👇", edit: progressKey });
-                } catch {}
-            }
-            await m.react("✅");
-        } catch (err) {
-            console.error("[HD ERROR]", err);
-            await m.react("❌");
-            return m.reply(`❌ Gagal HD gambar:\n${err.message || String(err)}`);
-        } finally {
-            active.delete(sender);
-            cooldownUntil.set(sender, Date.now() + COOLDOWN_MS);
-        }
+        const imageBuffer = await getImageBuffer(sock, target);
+        if (!imageBuffer || !imageBuffer.length) return m.reply("❌ Gagal mengunduh gambar dari WhatsApp.");
+        if (imageBuffer.length > 10 * 1024 * 1024) return m.reply("⚠️ Gambar maksimal 10 MB ya.");
+        const direct = raw.match(/^(2|4)x?$/);
+        if (direct) return generate(sock, m, imageBuffer, Number(direct[1]));
+        sessions.set(sessionKey(m), { imageBuffer, expires: Date.now() + 5 * 60 * 1000 });
+        return sendMultiplierSelect(sock, m);
     }
 };
