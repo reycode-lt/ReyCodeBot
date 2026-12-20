@@ -26,6 +26,7 @@ fs.watchFile(file, () => {
 });
 
 global.reycodeApiKey = "ISI_SENDIRI"
+global.reycodeApiInternalUrl = "ISI_SENDIRI"
 global.warungPanelUrl = "ISI_SENDIRI"
 global.warungBotSecret = "ISI_SENDIRI"
 
