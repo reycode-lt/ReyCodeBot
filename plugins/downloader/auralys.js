@@ -40,6 +40,36 @@ async function sendThumb(sock, m, url, caption) {
     await m.reply(caption);
 }
 
+function pickAudio(result) {
+    const list = [];
+    if (result && result.audio && result.audio.url) list.push(result.audio);
+    if (result && Array.isArray(result.formats)) {
+        for (const item of result.formats) {
+            if (item && item.url && !list.some((x) => x.url === item.url)) list.push(item);
+        }
+    }
+    const rank = (item) => {
+        const mime = String(item.mimeType || item.mimetype || "").toLowerCase();
+        if (mime.startsWith("audio/mp4")) return 0;
+        if (mime.startsWith("audio/mpeg")) return 1;
+        if (mime.startsWith("audio/ogg")) return 2;
+        if (mime.startsWith("audio/")) return 3;
+        return 4;
+    };
+    return list.sort((a, b) => rank(a) - rank(b))[0] || null;
+}
+
+function audioMime(item) {
+    const mime = String((item && (item.mimeType || item.mimetype)) || "").split(";")[0].trim().toLowerCase();
+    return mime.startsWith("audio/") ? mime : "audio/mpeg";
+}
+
+function audioFileName(result, mime) {
+    const ext = mime === "audio/mp4" ? "m4a" : mime === "audio/ogg" ? "ogg" : mime === "audio/webm" ? "webm" : "mp3";
+    const base = clean(result.title, "auralys").replace(/[\\/:*?"<>|]/g, "").slice(0, 80) || "auralys";
+    return `${base}.${ext}`;
+}
+
 async function sendSelect(sock, m, query, prefix) {
     const caption =
         `🎵 *AURALYS*\n\n` +
@@ -47,7 +77,7 @@ async function sendSelect(sock, m, query, prefix) {
         `Pilih mau lihat apa dulu ya, tap tombol di bawah.`;
     const rows = [
         { title: "🔎 Search", description: "Hasil YouTube Music + Kugou", id: `${prefix}auralys_select search ${query}` },
-        { title: "ℹ️ Detail", description: "Metadata lagu + audio bila ada", id: `${prefix}auralys_select detail ${query}` },
+        { title: "ℹ️ Detail", description: "Metadata + langsung kirim audio bila ada", id: `${prefix}auralys_select detail ${query}` },
         { title: "📝 Lirik", description: "Lirik lagu", id: `${prefix}auralys_select lyric ${query}` }
     ];
     try {
@@ -114,16 +144,32 @@ async function runMode(sock, m, mode, query) {
             const thumb = (youtube.find((item) => item.thumbnail) || kugou.find((item) => item.thumbnail) || {}).thumbnail;
             await sendThumb(sock, m, thumb, caption.slice(0, 3500));
         } else if (mode === "detail") {
-            const audioUrl = result.audio && result.audio.url ? result.audio.url : "";
+            const audio = pickAudio(result);
             let caption =
                 `🎵 *AURALYS DETAIL*\n\n` +
                 `📌 *Judul*   : ${clean(result.title)}\n` +
                 `👤 *Artis*   : ${clean(result.artist)}\n` +
                 `⏱️ *Durasi*  : ${formatSeconds(result.durationSeconds)}\n` +
                 `🔗 *Link*    : ${clean(result.url)}`;
-            if (audioUrl) caption += `\n\n🎧 *Audio*:\n${audioUrl}`;
             if (result.note) caption += `\n\n_${result.note}_`;
-            await sendThumb(sock, m, result.thumbnail, caption.slice(0, 3500));
+            let sentAudio = false;
+            if (audio && audio.url) {
+                const mimetype = audioMime(audio);
+                try {
+                    await sock.sendMessage(m.chat, {
+                        audio: { url: audio.url },
+                        mimetype,
+                        fileName: audioFileName(result, mimetype),
+                        caption: caption.slice(0, 1000)
+                    }, { quoted: m.raw });
+                    sentAudio = true;
+                } catch (err) {
+                    console.error("[AURALYS AUDIO ERROR]", err);
+                }
+            }
+            if (!sentAudio) {
+                await sendThumb(sock, m, result.thumbnail, caption.slice(0, 3500));
+            }
         } else {
             const lyrics = String(result.plainLyrics || result.syncedLyrics || "").trim();
             if (!lyrics) {
