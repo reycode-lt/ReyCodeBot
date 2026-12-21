@@ -2,8 +2,8 @@ const { formatRuntime, formatBytes } = require("../../system/helper");
 
 function getPanelConfig() {
     const domain = String(global.domain || "").replace(/\/+$/, "");
-    const apikey = String(global.apikey || "").trim();   // Application API Key (ptla_...)
-    const capikey = String(global.capikey || "").trim(); // Client API Key (ptlc_...)
+    const apikey = String(typeof global.apikey === "string" ? global.apikey : global.apikey?.panel || "").trim();
+    const capikey = String(global.capikey || "").trim();
     return { domain, apikey, capikey };
 }
 
@@ -108,7 +108,7 @@ module.exports = {
 
             const { domain, apikey, capikey } = getPanelConfig();
             if (!domain || !apikey) {
-                return m.reply("❌ Konfigurasi `global.domain` atau `global.apikey` (ptla_...) belum diisi di `config.js`.");
+                return m.reply("❌ Konfigurasi `global.domain` atau `global.apikey.panel` (ptla_...) belum diisi di `config.js`.");
             }
 
             await m.react("⏳");

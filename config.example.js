@@ -8,7 +8,10 @@ global.prefix = "ISI_SENDIRI"; // Multi Perfix ".","/"
 global.pairingCode = "ISI_SENDIRI";
 global.pairingDelayMs = 1;
 global.domain = "ISI_SENDIRI";
-global.apikey = "ISI_SENDIRI";
+global.apikey = {
+    panel: "",
+    reycode: ""
+};
 global.capikey = "ISI_SENDIRI";
 global.loc = "ISI_SENDIRI";
 global.nestid = "ISI_SENDIRI"; // Opsional: kosongkan agar otomatis mengambil semua Nest & Egg yang tersedia
@@ -25,7 +28,6 @@ fs.watchFile(file, () => {
     require(file);
 });
 
-global.reycodeApiKey = "ISI_SENDIRI"
 global.reycodeApiInternalUrl = "ISI_SENDIRI"
 global.warungPanelUrl = "ISI_SENDIRI"
 global.warungBotSecret = "ISI_SENDIRI"

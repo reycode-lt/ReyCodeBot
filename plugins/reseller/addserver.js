@@ -22,7 +22,7 @@ const RESOURCE_MAP = {
 
 function getPanelConfig() {
     const domain = String(global.domain || "").replace(/\/+$/, "");
-    const apikey = String(global.apikey || "").trim();
+    const apikey = String(typeof global.apikey === "string" ? global.apikey : global.apikey?.panel || "").trim();
     const capikey = String(global.capikey || "").trim();
     const loc = Number(global.loc) || 1;
     const nestid = global.nestid ? Number(global.nestid) : null;
@@ -299,7 +299,7 @@ module.exports = {
             const { domain, apikey, capikey, nestid } = getPanelConfig();
 
             if (!domain || (!apikey && !capikey)) {
-                return m.reply("❌ Konfigurasi `global.domain`, `global.apikey`, atau `global.capikey` belum diisi di `config.js`.");
+                return m.reply("❌ Konfigurasi `global.domain`, `global.apikey.panel`, atau `global.capikey` belum diisi di `config.js`.");
             }
 
             const usedPrefix = prefix === "multi" || prefix === "none" ? "." : prefix;
