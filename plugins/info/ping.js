@@ -103,7 +103,7 @@ function buildHtml(data) {
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;background:#fff3cf;min-height:100vh;font-family:Arial,sans-serif;color:#111}
 body{min-height:100vh}
-.wrap{width:calc(100% + 28px);max-width:none;min-height:calc(100vh + 28px);margin:-14px;padding:14px;box-sizing:border-box;background:#fff3cf}
+.wrap{width:100%;margin:0 auto;padding:10px;box-sizing:border-box;background:#fff3cf}
 .card{background:#fffdf4;border:3px solid #111;border-radius:18px;padding:16px;margin-bottom:14px;box-shadow:5px 5px 0 #111}
 h1{font-size:30px;margin:0 0 10px}
 h2{font-size:21px;margin:0 0 12px}
