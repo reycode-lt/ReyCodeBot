@@ -101,8 +101,9 @@ function osName() {
 function buildHtml(data) {
     return `<style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:transparent;font-family:Arial,sans-serif;color:#111}
-.wrap{max-width:620px;margin:auto;padding:14px}
+html,body{margin:0;background:#fff3cf;min-height:100vh;font-family:Arial,sans-serif;color:#111}
+body{min-height:100vh}
+.wrap{width:100%;max-width:620px;min-height:100vh;margin:auto;padding:10px;background:#fff3cf}
 .card{background:#fffdf4;border:3px solid #111;border-radius:18px;padding:16px;margin-bottom:14px;box-shadow:5px 5px 0 #111}
 h1{font-size:30px;margin:0 0 10px}
 h2{font-size:21px;margin:0 0 12px}
