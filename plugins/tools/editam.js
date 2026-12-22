@@ -1,9 +1,10 @@
 const fs = require("fs")
 const path = require("path")
 const editam = require("../../lib/editam")
+const { proto, generateWAMessageFromContent } = require("@whiskeysockets/baileys")
 
 const DB_FILE = path.join(__dirname, "..", "..", "database", "editam.json")
-const commands = ["editam"]
+const commands = ["editam", "editam_select"]
 const activeRenders = new Set()
 for (let i = 1; i <= 30; i++) commands.push("set" + i)
 
@@ -75,6 +76,42 @@ function helpText() {
         "• *editam render* — render manual kalau foto sudah lengkap\n" +
         "• *editam hd* — render HD setelah preview jadi\n" +
         "• *editam batal* — batalin sesi"
+}
+
+function ratioLabel(width, height) {
+    let a = Number(width) || 0
+    let b = Number(height) || 0
+    if (!a || !b) return "-"
+    let x = a
+    let y = b
+    while (y) { const t = x % y; x = y; y = t }
+    return (a / x) + ":" + (b / x)
+}
+
+async function sendVariantSelect(sock, m, session, prefix) {
+    const rows = session.variants.map((v, i) => ({
+        title: ratioLabel(v.width, v.height) + " • " + v.width + "x" + v.height,
+        description: (v.title || "Preset AM").slice(0, 60) + " • " + v.slots.length + " foto",
+        id: prefix + "editam_select " + (i + 1)
+    }))
+    const body = "🎬 *" + (session.title || "Preset AM") + "*\nPreset ini punya *" + rows.length + " varian*. Pilih ratio-nya dulu ya:"
+    try {
+        const msg = generateWAMessageFromContent(m.chat, {
+            viewOnceMessage: { message: {
+                messageContextInfo: { deviceListMetadata: {}, deviceListMetadataVersion: 2 },
+                interactiveMessage: proto.Message.InteractiveMessage.create({
+                    body: proto.Message.InteractiveMessage.Body.create({ text: body }),
+                    footer: proto.Message.InteractiveMessage.Footer.create({ text: (global.botName || "ReyCodeBot") + " • Edit AM" }),
+                    nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.create({
+                        buttons: [{ name: "single_select", buttonParamsJson: JSON.stringify({ title: "Pilih Varian", sections: [{ title: "Varian Preset", rows }] }) }]
+                    })
+                })
+            } }
+        }, { quoted: m.raw })
+        await sock.relayMessage(m.chat, msg.message, { messageId: msg.key.id })
+    } catch {
+        await m.reply(body + "\n\n" + rows.map((r, i) => (i + 1) + ". " + r.title + " — ketik: *" + prefix + "editam_select " + (i + 1) + "*").join("\n"))
+    }
 }
 
 function progressBar(pct) {
@@ -227,15 +264,26 @@ module.exports = {
     name: "editam",
     command: commands,
     category: "tools",
-    async run(sock, m, { text, command }) {
+    async run(sock, m, { text, command, prefix }) {
         const cmd = String(command || "").toLowerCase()
         const arg = String(text || "").trim()
         try {
+            if (cmd === "editam_select") {
+                const session = getSession(m)
+                if (!session) return m.reply("Belum ada sesi Edit AM. Kirim dulu: *editam linkpreset*")
+                const index = Number(arg) - 1
+                const r = editam.selectVariant(session.id, senderKey(m), index)
+                if (!r.ok) return m.reply("❌ " + r.message)
+                const v = r.meta.variants[index]
+                saveSession(m, { ...session, title: r.meta.title, count: r.meta.slots.length, filled: [], variants: r.meta.variants, selectedVariant: index })
+                return m.reply("✅ Varian *" + ratioLabel(v.width, v.height) + "* (" + v.width + "x" + v.height + ") dipilih.\n\nPreset ini butuh *" + r.meta.slots.length + " foto*.\nKirim foto, lalu *reply foto itu* dengan *set1*" + (r.meta.slots.length > 1 ? ". Foto berikutnya reply dengan *set2*" + (r.meta.slots.length > 2 ? " sampai *set" + r.meta.slots.length + "*" : "") : "") + " ya.")
+            }
             if (cmd.startsWith("set")) {
                 if (activeRenders.has(senderKey(m))) return m.reply("⏳ Render kamu masih jalan, tunggu sampai selesai ya. Cek pakai *editam status*.")
                 const slot = Number(cmd.slice(3))
                 const session = getSession(m)
                 if (!session) return m.reply("Belum ada sesi Edit AM. Kirim dulu: *editam linkpreset*")
+                if (session.variants && session.variants.length > 1 && (session.selectedVariant === null || session.selectedVariant === undefined)) return m.reply("Pilih varian preset dulu ya, tap tombol Pilih Varian di atas.")
                 if (slot < 1 || slot > session.count) return m.reply("Preset ini butuh " + session.count + " foto, jadi set1 sampai set" + session.count + " ya.")
                 const target = m.isImage ? m : m.quoted
                 if (!target || !target.isImage) return m.reply("Kirim foto dulu, lalu *reply foto itu* dengan *" + cmd + "* ya.")
@@ -298,8 +346,12 @@ module.exports = {
             const r = await editam.loadPreset(senderKey(m), url)
             if (!r.ok) throw new Error(r.message)
             const d = { ...r.meta, slots: r.meta.slots.length }
-            saveSession(m, { id: d.id, title: d.title, count: d.slots, filled: [], createdAt: Date.now() })
+            saveSession(m, { id: d.id, title: d.title, count: d.slots, filled: [], variants: r.meta.variants, selectedVariant: r.meta.selectedVariant, createdAt: Date.now() })
             await m.react("✅")
+            if (r.meta.variants.length > 1) {
+                const pfx = prefix === "multi" || prefix === "none" ? "." : (prefix || ".")
+                return sendVariantSelect(sock, m, r.meta, pfx)
+            }
             const detik = d.totalTime ? Math.round(d.totalTime / 1000) + " detik, " : ""
             return m.reply("🎬 *" + (d.title || "Preset AM") + "*\n" + detik + d.width + "x" + d.height + "\n\nPreset ini butuh *" + d.slots + " foto*.\nKirim foto, lalu *reply foto itu* dengan *set1*" + (d.slots > 1 ? ". Foto berikutnya reply dengan *set2*" + (d.slots > 2 ? " sampai *set" + d.slots + "*" : "") : "") + " ya.")
         } catch (err) {
