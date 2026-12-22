@@ -31,10 +31,7 @@ HD gambar, sound sticker, jualan panel, nokos, sampai penjaga grup otomatis.
 | 🛡️ **Anti SWGC** | `antiswgc on` | Status grup dari member biasa otomatis dihapus + peringatan (admin/owner bebas) |
 | 🔇 **Anti Saudio** | otomatis | Sticker suara yang terlalu keras otomatis dihapus |
 | ➕ **Add Member** | `add 628xx` | Tambah member ke grup, format `08xx` bisa, banyak nomor sekaligus. Privasi dikunci = link undangan terkirim otomatis |
-| 🔗 **Hubungkan Akun** | `hubungkan` | Sambungkan nomor WA ke akun Warung Panel |
-| 👤 **Profil & Saldo** | `profil` | Lihat akun, koin, dan saldo kunci Nokos |
-| 🖥️ **Beli Panel** | `belipanel` | Beli panel Pterodactyl pakai koin Warung Panel |
-| 📱 **Nokos** | `nokos` | Beli nomor virtual pakai saldo kunci |
+| 📱 **Nokos** | `nokos` | Order nomor virtual buat OTP |
 | 🎮 **Fake FF Lobby** | `fakeff duo Nama1\|Nama2` | Gambar lobby Free Fire palsu solo/duo/squad4/squad5, tambah nomor lobby di belakang atau random, grup & pribadi |
 | 👋 **Welcome Canvas** | `welcome on` | Member baru masuk grup disambut gambar canvas manga (foto profil, nama, member ke berapa) sambil di-tag. Admin grup: `welcome on/off/status/tes` |
 | 🔄 **Cek Update** | `cekupdate` | Cek versi terbaru + daftar perubahan (Ditambahkan / Difix / Diperbarui) |
@@ -43,7 +40,7 @@ HD gambar, sound sticker, jualan panel, nokos, sampai penjaga grup otomatis.
 
 | Kategori | Isi |
 |---|---|
-| `tools` | editam, hd, saudio, hubungkan, profil, belipanel, nokos, removebg, tourl, cekresi, dll |
+| `tools` | editam, hd, saudio, nokos, removebg, tourl, cekresi, dll |
 | `group` | add member, antiswgc, antisaudio, pengaturan grup |
 | `sticker` | rstc (sticker pack spam owner) |
 | `converter` | sticker maker |
@@ -103,7 +100,6 @@ Copy `config.example.js` menjadi `config.js`, lalu isi semua nilai
 | `loc` / `nestid` | Location & nest panel |
 | `meldapayApiKey` | API key MeldaPay |
 | `nokosApiKey` | API key Nokos |
-| `warungPanelUrl` / `warungBotSecret` | Koneksi ke Warung Panel |
 
 > 🔒 **Penting:** `config.js` berisi rahasia — **jangan pernah di-push ke GitHub.**
 > File itu sudah masuk `.gitignore`.
@@ -117,9 +113,6 @@ hd                         (reply foto)
 saudio                     (reply foto, lalu kirim voice note)
 add 081234567890           (di grup, bot harus admin)
 antiswgc on                (di grup)
-hubungkan
-profil
-belipanel
 nokos
 cekupdate
 ```

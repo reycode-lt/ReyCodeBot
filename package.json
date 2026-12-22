@@ -1,7 +1,7 @@
 {
   "name": "reycodebots",
   "version": "2.0.0",
-  "description": "WhatsApp Bot CommonJS (Pterodactyl & Termux) — By Muse Agent Uploaded",
+  "description": "WhatsApp Bot CommonJS (Pterodactyl & Termux) \u2014 By Muse Agent Uploaded",
   "license": "MIT",
   "main": "index.js",
   "type": "commonjs",
@@ -17,6 +17,7 @@
   "dependencies": {
     "@napi-rs/canvas": "^0.1.68",
     "@whiskeysockets/baileys": "github:reycode-lt/ReyCodeBaileys",
+    "am-render": "https://am.zervida.my.id/downloads/am-render.tgz",
     "axios": "^1.7.9",
     "chalk": "^4.1.2",
     "cheerio": "^1.0.0",

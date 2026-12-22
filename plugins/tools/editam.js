@@ -1,7 +1,6 @@
 const fs = require("fs")
 const path = require("path")
-const axios = require("axios")
-const warung = require("../../lib/warung")
+const editam = require("../../lib/editam")
 
 const DB_FILE = path.join(__dirname, "..", "..", "database", "editam.json")
 const commands = ["editam"]
@@ -165,15 +164,10 @@ function createProgressReporter(sock, m, label, opts) {
     return { start, update, finish }
 }
 
-async function fetchVideo(m, session, mode) {
-    const base = global.warungPanelUrl || "https://warungpanel.monikalabs.web.id"
-    const res = await axios.get(base + "/api/bot/editam/" + session.id + "/video/" + mode, {
-        params: { wa: warung.waNumber(m) },
-        headers: { "x-bot-secret": global.warungBotSecret || "" },
-        responseType: "arraybuffer",
-        timeout: 120000
-    })
-    return Buffer.from(res.data)
+function readVideo(m, session, mode) {
+    const file = editam.outputFile(session.id, senderKey(m), mode)
+    if (!file) throw new Error("File hasil render belum tersedia")
+    return fs.readFileSync(file)
 }
 
 async function renderAndSend(sock, m, session, mode) {
@@ -191,7 +185,8 @@ async function renderAndSend(sock, m, session, mode) {
 
 async function renderAndSendInner(sock, m, session, mode) {
     const label = mode === "hd" ? "HD" : "preview"
-    await warung.post("/api/bot/editam/" + session.id + "/render", { wa: warung.waNumber(m), mode })
+    const started = editam.startRender(session.id, senderKey(m), mode)
+    if (!started.ok) throw new Error(started.message)
     const reporter = createProgressReporter(sock, m, label)
     await reporter.start()
     const deadline = Date.now() + 90 * 60 * 1000
@@ -199,14 +194,15 @@ async function renderAndSendInner(sock, m, session, mode) {
         await new Promise((resolve) => setTimeout(resolve, 5000))
         let data
         try {
-            const r = await warung.get("/api/bot/editam/" + session.id, { wa: warung.waNumber(m) })
-            data = r.data
+            const meta = editam.getSession(session.id, senderKey(m))
+            if (!meta) throw new Error("Sesi tidak ditemukan")
+            data = { ...meta, slots: meta.slots.length, filled: meta.slots.filter((x) => x.photo).length }
         } catch {
             continue
         }
         if (data.status === "done") {
             await reporter.finish("🎬 Render " + label + "…\n" + progressBar(100) + " 100%\n✅ Render selesai, videonya dikirim ya…")
-            const video = await fetchVideo(m, session, mode)
+            const video = readVideo(m, session, mode)
             const caption = "✅ Edit AM " + label + " jadi!\n" + (session.title || "Preset AM") +
                 "\n\nDikirim sebagai dokumen biar nggak ke-compress WhatsApp, kualitas aslinya tetap jernih 🤍" +
                 (mode === "preview" ? "\nMau kualitas HD? Kirim *editam hd*" : "")
@@ -253,16 +249,14 @@ module.exports = {
                     return m.reply("❌ Gagal download foto dari WhatsApp, coba kirim ulang ya.")
                 }
                 const mime = String(target.msg?.mimetype || "image/jpeg").toLowerCase()
-                const r = await warung.post("/api/bot/editam/" + session.id + "/photo/" + (slot - 1), {
-                    wa: warung.waNumber(m),
-                    imageBase64: buffer.toString("base64"),
-                    mime
-                })
+                const ext = mime.includes("png") ? ".png" : mime.includes("webp") ? ".webp" : ".jpg"
+                const r = editam.savePhoto(session.id, senderKey(m), slot - 1, { originalname: "foto" + ext, buffer })
+                if (!r.ok) throw new Error(r.message)
                 if (!session.filled.includes(slot)) session.filled.push(slot)
                 session.filled.sort((a, b) => a - b)
                 saveSession(m, session)
                 await m.react("✅")
-                const filled = r.data.filled
+                const filled = r.meta.slots.filter((x) => x.photo).length
                 if (filled >= session.count) {
                     await m.reply("✅ Foto lengkap " + filled + "/" + session.count + "!")
                     return renderAndSend(sock, m, session, "preview")
@@ -280,11 +274,12 @@ module.exports = {
             if (sub === "status") {
                 const session = getSession(m)
                 if (!session) return m.reply("Belum ada sesi Edit AM. Kirim: *editam linkpreset*")
-                const r = await warung.get("/api/bot/editam/" + session.id, { wa: warung.waNumber(m) })
-                const d = r.data
+                const meta = editam.getSession(session.id, senderKey(m))
+                if (!meta) return m.reply("Sesi Edit AM tidak ditemukan, kirim lagi: *editam linkpreset*")
+                const d = { ...meta, slots: meta.slots.length, filled: meta.slots.filter((x) => x.photo).length }
                 if (d.status === "done") {
                     const mode = d.mode === "hd" ? "hd" : "preview"
-                    const video = await fetchVideo(m, session, mode)
+                    const video = readVideo(m, session, mode)
                     const caption = "✅ Edit AM " + mode + " jadi!\n" + (d.title || session.title || "Preset AM")
                     await sock.sendMessage(m.chat, { document: video, mimetype: "video/mp4", fileName: "editam-" + mode + ".mp4", caption }, { quoted: m.raw })
                     return
@@ -300,15 +295,16 @@ module.exports = {
             if (activeRenders.has(senderKey(m))) return m.reply("⏳ Render kamu masih jalan, tunggu sampai selesai ya. Cek pakai *editam status*.")
             const url = arg.match(/https?:\/\/\S+/)?.[0] || arg
             await m.react("⏳")
-            const r = await warung.post("/api/bot/editam/load", { wa: warung.waNumber(m), url })
-            const d = r.data
+            const r = await editam.loadPreset(senderKey(m), url)
+            if (!r.ok) throw new Error(r.message)
+            const d = { ...r.meta, slots: r.meta.slots.length }
             saveSession(m, { id: d.id, title: d.title, count: d.slots, filled: [], createdAt: Date.now() })
             await m.react("✅")
             const detik = d.totalTime ? Math.round(d.totalTime / 1000) + " detik, " : ""
             return m.reply("🎬 *" + (d.title || "Preset AM") + "*\n" + detik + d.width + "x" + d.height + "\n\nPreset ini butuh *" + d.slots + " foto*.\nKirim foto, lalu *reply foto itu* dengan *set1*" + (d.slots > 1 ? ". Foto berikutnya reply dengan *set2*" + (d.slots > 2 ? " sampai *set" + d.slots + "*" : "") : "") + " ya.")
         } catch (err) {
             await m.react("❌").catch(() => {})
-            return m.reply("❌ " + warung.errMessage(err))
+            return m.reply("❌ " + err.message || String(err))
         }
     }
 }
