@@ -242,7 +242,7 @@ async function renderAndSendInner(sock, m, session, mode) {
             const video = readVideo(m, session, mode)
             const caption = "✅ Edit AM " + label + " jadi!\n" + (session.title || "Preset AM") +
                 "\n\nDikirim sebagai dokumen biar nggak ke-compress WhatsApp, kualitas aslinya tetap jernih 🤍" +
-                (mode === "preview" ? "\nMau kualitas HD? Kirim *editam hd*" : "")
+                (mode === "preview" ? "\nPreview cepat 540p biar render nggak lama. Mau kualitas penuh? Kirim *editam hd*" : "")
             await sock.sendMessage(m.chat, { document: video, mimetype: "video/mp4", fileName: "editam-" + mode + ".mp4", caption }, { quoted: m.raw })
             return
         }
