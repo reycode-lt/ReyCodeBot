@@ -212,6 +212,53 @@ async function loadVoip() {
     return import("baileys-voip");
 }
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function joinHeldCallLink(calls, voip) {
+    let lastError = null;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+        let call = null;
+        try {
+            const link = await calls.createCallLink("audio");
+            const preview = await calls.previewCallLink(link.url, "audio").catch(() => null);
+            console.log("[PLAYGRUP LINK]", { attempt, waitingRoomEnabled: preview?.waitingRoomEnabled, isAdmin: preview?.isAdmin });
+            await sleep(750 * attempt);
+            call = await calls.joinCallLink(link.token || link.url, { media: "audio", video: false });
+            const admitted = new Set();
+            const admitWaiting = async (room) => {
+                for (const user of room?.users || []) {
+                    if (user?.jid && !admitted.has(user.jid)) {
+                        admitted.add(user.jid);
+                        await call.admit(user.jid).catch(() => {});
+                    }
+                }
+            };
+            call.on("waitingRoom", admitWaiting);
+            if (call.status === voip.CallStatus.Waiting || preview?.waitingRoomEnabled) {
+                await call.setApprovalRequired(false).catch((err) => console.error("[PLAYGRUP APPROVAL OFF]", err?.message || err));
+                await admitWaiting(call.waitingRoom);
+            }
+            const started = Date.now();
+            while (Date.now() - started < 20000) {
+                if (call.status === voip.CallStatus.Ended) throw new Error("call-link ended before admission");
+                if ([voip.CallStatus.Connecting, voip.CallStatus.Active].includes(call.status)) break;
+                if (call.status === voip.CallStatus.Waiting) await admitWaiting(call.waitingRoom);
+                await sleep(500);
+            }
+            if (call.status === voip.CallStatus.Ended) throw new Error("call-link ended before admission");
+            console.log("[PLAYGRUP JOINED]", { attempt, status: call.status });
+            return { call, link };
+        } catch (err) {
+            lastError = err;
+            console.error("[PLAYGRUP JOIN RETRY]", attempt, err?.message || err);
+            await call?.hangup().catch(() => {});
+            if (!/ended before admission|media offer/i.test(String(err?.message || err)) || attempt === 3) throw err;
+            await sleep(1500 * attempt);
+        }
+    }
+    throw lastError || new Error("Gagal masuk voice chat");
+}
+
 function getCallManager(sock, voip) {
     if (managerMap.has(sock)) return managerMap.get(sock);
     const origRepo = sock.signalRepository;
@@ -294,14 +341,15 @@ module.exports = {
             const voip = await loadVoip();
             const calls = getCallManager(sock, voip);
             await calls.ready;
-            call = await calls.placeGroupCall(m.chat);
-            activeCalls.set(m.chat, { call, cleanup });
-            await m.reply(`Memulai voice chat grup...\nLagu: ${track.title || query}\nAngkat / gabung dalam 60 detik.`);
-            await voip.entersState(call, voip.CallStatus.Active, 60000);
+            const joined = await joinHeldCallLink(calls, voip);
+            call = joined.call;
+            const link = joined.link;
+            activeCalls.set(m.chat, { call, cleanup, link });
             player = voip.createAudioPlayer();
             const resource = voip.createAudioResource(audioPath);
             call.subscribe(player);
             player.play(resource);
+            await m.reply(`Voice chat tertahan aktif, lagu langsung diputar walau belum ada yang gabung.\nLagu: ${track.title || query}\nGabung: ${link.url}\nBerhenti: ${prefix}stopgrup`);
             await m.react("✅");
             player.once(voip.AudioPlayerStatus.Idle, async () => {
                 await call?.hangup().catch(() => {});
