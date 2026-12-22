@@ -1,7 +1,7 @@
 {
   "name": "reycodebots",
   "version": "2.0.0",
-  "description": "WhatsApp Bot CommonJS (Pterodactyl & Termux) \u2014 By Muse Agent Uploaded",
+  "description": "WhatsApp Bot CommonJS (Pterodactyl & Termux) — By Muse Agent Uploaded",
   "license": "MIT",
   "main": "index.js",
   "type": "commonjs",
@@ -15,26 +15,18 @@
     "security:lock": "node -e \"const fs=require('fs');if(fs.existsSync('system/security.js')){require('./system/security');console.log('Security manifest updated.');}\""
   },
   "dependencies": {
-    "@ffmpeg-installer/ffmpeg": "^1.1.0",
     "@napi-rs/canvas": "^0.1.68",
     "@whiskeysockets/baileys": "github:reycode-lt/ReyCodeBaileys",
     "axios": "^1.7.9",
-    "baileys-voip": "^0.1.2",
     "chalk": "^4.1.2",
     "cheerio": "^1.0.0",
     "fake-ff-v2": "^1.0.3",
     "ffmpeg-static": "^5.2.0",
     "fluent-ffmpeg": "^2.1.3",
     "jimp": "^1.6.1",
-    "node-datachannel": "^0.33.7",
     "node-webpmux": "^3.2.1",
     "pino": "^9.0.0",
     "ssh2": "^1.16.0",
     "undici": "^7.2.0"
-  },
-  "overrides": {
-    "baileys-voip": {
-      "baileys": "$@whiskeysockets/baileys"
-    }
   }
 }
