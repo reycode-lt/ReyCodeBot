@@ -1,3 +1,5 @@
+const { getJson, downloadResult } = require("../../lib/reycodeapi");
+
 const API_BASE = "https://apiii-xrina.my.id/download/play-spotify";
 
 function formatDuration(dur) {
@@ -27,7 +29,41 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 30000) {
     }
 }
 
-async function downloadBuffer(url, timeoutMs = 60000) {
+async function fetchJsonRetry(url, timeoutMs) {
+    let lastError = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+            const res = await fetchWithTimeout(url, { method: "GET" }, timeoutMs);
+            if (!res.ok) throw new Error(`API Play2 mengembalikan status HTTP ${res.status}`);
+            return await res.json();
+        } catch (err) {
+            lastError = err;
+            console.error(`[PLAY2 RETRY] attempt ${attempt + 1}/2 ${err.message || err}`);
+            if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 2000));
+        }
+    }
+    throw lastError;
+}
+
+async function fallbackPlay(sock, m, query) {
+    const search = await getJson("/search/ytsearch", { query, limit: 1 }, 30000);
+    const item = Array.isArray(search && search.results) ? search.results[0] : null;
+    if (!item || !item.url) throw new Error("Lagu tidak ditemukan.");
+    const result = await getJson("/download/ytmusik", { url: item.url }, 180000);
+    const audioBuffer = await downloadResult(result);
+    if (!audioBuffer || !audioBuffer.length) throw new Error("File audio yang diunduh kosong.");
+    const title = result.title || item.title || query;
+    const channel = result.channel || item.channel || "YouTube";
+    await m.reply(`🎧 *NOW PLAYING*\n\n📌 *Judul*    : ${title}\n🎤 *Channel*  : ${channel}\n🔗 *Link*     : ${item.url}`);
+    await sock.sendMessage(m.chat, {
+        audio: audioBuffer,
+        mimetype: "audio/mpeg",
+        ptt: false,
+        fileName: `${String(title).replace(/[\\/:*?"<>|]/g, "")}.mp3`
+    }, { quoted: m.raw });
+}
+
+async function downloadBuffer(url, timeoutMs = 120000) {
     const res = await fetchWithTimeout(url, { method: "GET" }, timeoutMs);
     if (!res.ok) {
         throw new Error(`Gagal mengunduh file (HTTP ${res.status})`);
@@ -62,12 +98,7 @@ module.exports = {
             const searchUrl = new URL(API_BASE);
             searchUrl.searchParams.set("query", query);
 
-            const res = await fetchWithTimeout(searchUrl.toString(), { method: "GET" }, 30000);
-            if (!res.ok) {
-                throw new Error(`API Play2 mengembalikan status HTTP ${res.status}`);
-            }
-
-            const json = await res.json();
+            const json = await fetchJsonRetry(searchUrl.toString(), 90000);
             const searchInfo = json?.data?.search || {};
             const resultInfo = json?.data?.result || {};
 
@@ -85,7 +116,7 @@ module.exports = {
             const downloadUrl = resultInfo.download;
 
             const [audioBuffer, thumbBuffer] = await Promise.all([
-                downloadBuffer(downloadUrl, 60000),
+                downloadBuffer(downloadUrl, 120000),
                 coverUrl ? downloadBuffer(coverUrl, 15000).catch(() => null) : Promise.resolve(null)
             ]);
 
@@ -125,6 +156,13 @@ module.exports = {
             await m.react("✅");
         } catch (err) {
             console.error("[PLAY2 ERROR]", err);
+            try {
+                await fallbackPlay(sock, m, query);
+                await m.react("✅");
+                return;
+            } catch (fallbackErr) {
+                console.error("[PLAY2 FALLBACK ERROR]", fallbackErr);
+            }
             await m.react("❌");
             const msg = err.name === "AbortError"
                 ? "Koneksi ke server download timeout. Silakan coba lagi."
