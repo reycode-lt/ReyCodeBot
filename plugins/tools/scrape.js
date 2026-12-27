@@ -17,7 +17,7 @@ function usage(prefix, command) {
         `• *${prefix + command} https://id.wikipedia.org,search kucing*\n` +
         `• *${prefix + command} https://pokeapi.co,api,home*\n` +
         `• *${prefix + command} https://example.com,code,home,search,download*\n\n` +
-        `Bot mencari endpoint API publik dari halaman/JS situs, memakai endpoint itu untuk home/search/download, dan hanya fallback parse HTML kalau API tidak ketemu.\n\n` +
+        `Bot mencari endpoint API publik dari halaman, JS, source map, data bawaan halaman, dan OpenAPI situs, lalu memprobe yang aman untuk membuktikan JSON aslinya.\n\n` +
         `Hanya situs publik biasa. Situs dewasa, host lokal/IP privat, dan halaman login/paywall tidak didukung.`
     );
 }
@@ -56,7 +56,14 @@ module.exports = {
                             `${index + 1}. ${endpoint.valid ? "✅" : "•"} *${endpoint.method} ${endpoint.kind}* (${endpoint.source})\n${endpoint.url}` +
                             (endpoint.keys?.length ? `\nKeys: ${endpoint.keys.join(", ")}` : "")
                         ).join("\n\n") : "Tidak ada endpoint API publik yang terbaca dari halaman/JS situs ini.") +
-                        `\n\nEndpoint valid JSON publik: ${valid.length}/${result.endpoints.length}`
+                        (result.homepageBlocked ? `\n\n⚠️ Homepage-nya dilindungi anti-bot (403), jadi daftar ini dari probe langsung ke path API publiknya.` : "") +
+                        `\n\nEndpoint valid JSON publik: ${valid.length}/${result.endpoints.length}` +
+                        (result.embedded?.length
+                            ? `\n\n🧩 *DATA BAWAAN HALAMAN*\n` + result.embedded.map((item) =>
+                                `• ${item.id}: ${item.itemCount} item terbaca` +
+                                (item.keys?.length ? `\nKeys: ${item.keys.join(", ")}` : "")
+                            ).join("\n")
+                            : "")
                     );
                 }
                 if (action === "home") {
