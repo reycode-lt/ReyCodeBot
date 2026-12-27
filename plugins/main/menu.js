@@ -109,7 +109,21 @@ module.exports = {
             }
 
             const filterCat = text ? text.trim().toUpperCase() : "";
-            const sortedCats = Object.keys(categories).sort();
+            const urutanKategori = ["MAIN", "INFO", "GROUP", "DOWNLOADER", "TOOLS", "MAKER", "CONVERTER", "STICKER", "FUN", "GAME", "AI", "SEARCH", "STALKER", "PREMIUM", "RESELLER", "PAYMENT", "OWNER"];
+            const ikonKategori = {
+                MAIN: "🏠", INFO: "ℹ️", GROUP: "👥", DOWNLOADER: "⬇️", TOOLS: "🧰",
+                MAKER: "🎨", CONVERTER: "🔄", STICKER: "🖼️", FUN: "🎉", GAME: "🎮",
+                AI: "🤖", SEARCH: "🔍", STALKER: "🕵️", PREMIUM: "💎", RESELLER: "🏷️",
+                PAYMENT: "💳", OWNER: "👑"
+            };
+            const sortedCats = Object.keys(categories).sort((a, b) => {
+                const ia = urutanKategori.indexOf(a);
+                const ib = urutanKategori.indexOf(b);
+                if (ia === -1 && ib === -1) return a.localeCompare(b);
+                if (ia === -1) return 1;
+                if (ib === -1) return -1;
+                return ia - ib;
+            });
             const targetCats = filterCat
                 ? sortedCats.filter((c) => c.includes(filterCat))
                 : sortedCats;
@@ -159,9 +173,12 @@ module.exports = {
             if (filterCat) {
                 let categoryCaption = caption;
                 for (const cat of targetCats) {
-                    categoryCaption += `┌──「 *${cat}* (${categories[cat].length}) 」\n`;
+                    categoryCaption += `┌──「 ${ikonKategori[cat] || "📂"} *${cat}* (${categories[cat].length}) 」\n`;
                     for (const item of categories[cat]) {
                         categoryCaption += `│ ◈ ${usedPrefix}${item.cmd}${item.badge}\n`;
+                        if (item.desc && item.desc.toUpperCase() !== cat) {
+                            categoryCaption += `│    _${item.desc}_\n`;
+                        }
                     }
                     categoryCaption += `└───────────────\n\n`;
                 }
@@ -173,7 +190,7 @@ module.exports = {
             let fallbackCaption = caption;
             fallbackCaption += `📂 *Daftar Kategori*\n`;
             for (const cat of sortedCats) {
-                fallbackCaption += `│ ◈ ${cat} (${categories[cat].length} perintah)\n`;
+                fallbackCaption += `│ ${ikonKategori[cat] || "📂"} ${cat} (${categories[cat].length} perintah)\n`;
             }
             fallbackCaption += `\n_Ketik *${usedPrefix}menu <kategori>* buat lihat semua perintahnya._`;
 
@@ -181,8 +198,8 @@ module.exports = {
             caption += `_Nanti semua perintah di kategori itu langsung muncul._`;
 
             const categoryRows = sortedCats.map((cat) => ({
-                title: cat.slice(0, 24),
-                description: `${categories[cat].length} perintah`,
+                title: `${ikonKategori[cat] || "📂"} ${cat}`.slice(0, 24),
+                description: `${categories[cat].length} perintah • ${categories[cat].slice(0, 3).map((i) => usedPrefix + i.cmd).join(", ")}`,
                 id: `${usedPrefix}menu ${cat.toLowerCase()}`
             }));
             const sections = [];
