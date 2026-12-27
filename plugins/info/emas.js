@@ -92,7 +92,23 @@ module.exports = {
             teks += `┃ ▸ *USD/IDR*   : ${rupiah(usdIdr)}\n`;
             teks += `╰━━━━━━━━━━━━━━━━━━━━━╯\n`;
             teks += `_Harga spot dunia, harga beli/jual di aplikasi bisa beda karena spread._`;
-            await m.reply(teks);
+
+            const terkirim = await sock.sendMessage(m.chat, { text: teks }, { quoted: m.raw });
+            const nilaiGrafik = history.length >= 2
+                ? history.slice(-24).map((h) => h.harga)
+                : [perGram * 0.998, perGram * 0.999, perGram, perGram * 1.0005, perGram];
+            for (let langkah = 1; langkah <= 4; langkah++) {
+                await new Promise((resolve) => setTimeout(resolve, 700));
+                const sebagian = nilaiGrafik.slice(0, Math.max(2, Math.ceil((nilaiGrafik.length * langkah) / 4)));
+                const grafikGerak = sparkline(sebagian);
+                const teksGerak = teks.replace(/┃ 📊 .*\n/, `┃ 📊 ${grafikGerak}\n`)
+                    .replace("grafik mulai dicatat", `grafik ${grafikGerak}`);
+                try {
+                    await sock.sendMessage(m.chat, { text: teksGerak, edit: terkirim.key });
+                } catch {
+                    break;
+                }
+            }
         } catch (err) {
             await m.reply(`❌ Gagal cek harga emas: ${err.message}`);
         }
