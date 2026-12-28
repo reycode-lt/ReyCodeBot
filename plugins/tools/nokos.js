@@ -135,7 +135,8 @@ async function ownerMenu(sock, m) {
     const b = await fetchBalance();
     if (b !== null) saldoLine = "Sisa saldo: " + rp(b);
   } catch (e) {
-    if (e.message === "NO_KEY") saldoLine = "Sisa saldo: apikey belum diatur";
+    if (e.message === "NO_KEY") saldoLine = "Sisa saldo: apikey belum diatur di config.js (global.nokosApiKey)";
+    else saldoLine = "Sisa saldo: gagal (" + (e.status ? "HTTP " + e.status + " " : "") + e.message + ")";
   }
   const rows = [
     { title: "🛒 Order Nomor", description: "Sewa nomor virtual buat OTP", id: p + "nokos menu_order" },
@@ -317,9 +318,11 @@ async function runOwner(sock, m, args, sub, p) {
     }
     await ownerMenu(sock, m);
   } catch (e) {
-    if (e.message === "NO_KEY") return m.reply("API key Nokos belum diatur di config.js (tambahin nokosApiKey)");
-    const msg = (e.response && e.response.data && e.response.data.message) || e.message;
-    return m.reply("Gagal menghubungi Nokos: " + msg);
+    if (e.message === "NO_KEY") return m.reply("API key Nokos belum diatur. Isi di config.js panel: global.nokosApiKey = \"apikey nokos meldapay\" lalu restart bot.");
+    const d = e.response && e.response.data;
+    const msg = (d && (d.error || d.message || d.detail)) || e.message;
+    const status = e.status || (e.response && e.response.status);
+    return m.reply("Gagal menghubungi Nokos" + (status ? " (HTTP " + status + ")" : "") + ": " + msg);
   }
 }
 
