@@ -13,17 +13,17 @@ const {
     generateMessageIDV2,
     extractImageThumb
 } = require("@whiskeysockets/baileys");
-const { writeExifImg, writeExifImgLoop, writeExifVid, addExif, getFfmpegPath } = require("../../lib/webp");
-
-const MAX_SOUND_SECONDS = 60;
+const { writeExifImg, writeExifVid, addExif, getFfmpegPath } = require("../../lib/webp");
 
 const CUSTOM_AUDIO_SYM = Symbol("customAudioMessage");
 const CUSTOM_AUDIO_STICKER_SYM = Symbol("customAudioStickerMessage");
 
+// Patch fromObject & encode agar audioStickerMessage dan audioMessage tidak dibuang saat relayMessage
 function patchAudioStickerProto() {
     if (!proto?.Message || !proto?.StickerMessage || !proto?.AudioMessage) return;
     if (proto.Message.__audioStickerFullPatched) return;
 
+    // 1. Patch StickerMessage.fromObject & StickerMessage.encode
     const origStickerFromObject = proto.StickerMessage.fromObject.bind(proto.StickerMessage);
     proto.StickerMessage.fromObject = function (obj) {
         const inst = origStickerFromObject(obj);
@@ -39,11 +39,13 @@ function patchAudioStickerProto() {
         const audioPayload = message?.[CUSTOM_AUDIO_SYM] || message?.audioMessage;
         if (audioPayload) {
             const audioBytes = proto.AudioMessage.encode(audioPayload).finish();
+            // Tag field audioMessage di dalam StickerMessage (field 100, wire type 2)
             w.uint32((100 << 3) | 2).bytes(audioBytes);
         }
         return w;
     };
 
+    // 2. Patch Message.fromObject & Message.encode
     const origMessageFromObject = proto.Message.fromObject.bind(proto.Message);
     proto.Message.fromObject = function (obj) {
         const inst = origMessageFromObject(obj);
@@ -66,6 +68,7 @@ function patchAudioStickerProto() {
             innerWriter.uint32((1 << 3) | 2).bytes(innerBytes);
             const audioStickerBytes = innerWriter.finish();
 
+            // Tag field audioStickerMessage di proto.Message (tag 112, wire type 2)
             w.uint32((112 << 3) | 2).bytes(audioStickerBytes);
         }
         return w;
@@ -142,7 +145,7 @@ function downloadBufferFromUrl(url, depth = 0) {
     });
 }
 
-async function compressAnimatedWebp(buffer, maxSize = 950 * 1024, durationSeconds = 0) {
+async function compressAnimatedWebp(buffer, maxSize = 950 * 1024) {
     if (!buffer || buffer.length <= maxSize) return buffer;
     const tmpDir = os.tmpdir();
     const time = `${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
@@ -157,15 +160,18 @@ async function compressAnimatedWebp(buffer, maxSize = 950 * 1024, durationSecond
                 [
                     "-y",
                     "-i", inPath,
-                    "-vf", `scale=384:384:force_original_aspect_ratio=decrease,fps=${durationSeconds > 20 ? 2 : durationSeconds > 10 ? 4 : 10},format=rgba,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=#00000000`,
+                    "-vf", "scale=512:512:force_original_aspect_ratio=decrease,fps=10,format=rgba,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=#00000000",
                     "-vcodec", "libwebp",
                     "-loop", "0",
+                    "-ss", "00:00:00",
+                    "-t", "00:00:03",
                     "-preset", "default",
-                    "-quality", "30",
+                    "-quality", "40",
                     "-an",
-                        outPath
+                    "-vsync", "0",
+                    outPath
                 ],
-                { timeout: 120000 },
+                { timeout: 30000 },
                 (err) => {
                     if (err) return reject(err);
                     resolve();
@@ -187,7 +193,7 @@ async function compressAnimatedWebp(buffer, maxSize = 950 * 1024, durationSecond
 
 function runFfmpeg(args) {
     return new Promise((resolve) => {
-        execFile(getFfmpegPath(), args, { timeout: 120000 }, (err, stdout, stderr) => {
+        execFile(getFfmpegPath(), args, { timeout: 30000 }, (err, stdout, stderr) => {
             resolve({ ok: !err, stderr: String(stderr || "") });
         });
     });
@@ -198,24 +204,6 @@ async function probeHasAudio(inPath) {
     if (/Stream #\d+:\d+.*: Audio:/.test(stderr)) return true;
     if (/Stream #\d+:\d+/.test(stderr)) return false;
     return null;
-}
-
-async function probeDurationSeconds(buffer) {
-    const tmpDir = os.tmpdir();
-    const time = `${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
-    const inPath = path.join(tmpDir, `probe_${time}.media`);
-    try {
-        await fs.promises.writeFile(inPath, buffer);
-        const { stderr } = await runFfmpeg(["-hide_banner", "-i", inPath]);
-        const match = stderr.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/);
-        if (!match) return null;
-        const seconds = Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]);
-        return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
-    } catch {
-        return null;
-    } finally {
-        try { if (fs.existsSync(inPath)) fs.unlinkSync(inPath); } catch {}
-    }
 }
 
 async function convertAudioToOpus(buffer, strict = false) {
@@ -240,7 +228,7 @@ async function convertAudioToOpus(buffer, strict = false) {
         let lastStderr = "";
         for (const attempt of attempts) {
             try { if (fs.existsSync(outPath)) fs.unlinkSync(outPath); } catch {}
-            const { ok, stderr } = await runFfmpeg(["-y", "-i", inPath, "-t", String(MAX_SOUND_SECONDS), ...attempt, outPath]);
+            const { ok, stderr } = await runFfmpeg(["-y", "-i", inPath, ...attempt, outPath]);
             lastStderr = stderr;
             if (ok && fs.existsSync(outPath)) {
                 const opusBuf = await fs.promises.readFile(outPath);
@@ -386,25 +374,13 @@ async function createSoundSticker(sock, m, { visualBuffer, visualKind, isAnimate
     patchAudioStickerProto();
     const packname = global.botName || "ReyCodeBot";
     const author = global.ownerName || "ReyCodeDGTL";
-    if (!rawAudioBuffer || !rawAudioBuffer.length) throw new Error("Gagal mengambil data audio.");
-    const audioDuration = await probeDurationSeconds(rawAudioBuffer);
-    const soundSeconds = audioDuration ? Math.min(audioDuration, MAX_SOUND_SECONDS) : null;
     let stickerWebpBuffer = null;
     let isAnimated = Boolean(isAnimatedHint);
     if (visualKind === "video") {
         isAnimated = true;
-        stickerWebpBuffer = await writeExifVid(visualBuffer, { packname, author, durationSeconds: soundSeconds || 5, loopInput: true });
-    } else if (soundSeconds && soundSeconds > 5 && visualKind === "image") {
-        isAnimated = true;
-        stickerWebpBuffer = await writeExifImgLoop(visualBuffer, { packname, author, durationSeconds: soundSeconds });
+        stickerWebpBuffer = await writeExifVid(visualBuffer, { packname, author });
     } else if (visualKind === "image") {
         stickerWebpBuffer = await writeExifImg(visualBuffer, { packname, author });
-    } else if (soundSeconds && soundSeconds > 5 && (isAnimated || checkIsAnimatedWebp(visualBuffer))) {
-        isAnimated = true;
-        stickerWebpBuffer = await writeExifVid(visualBuffer, { packname, author, durationSeconds: soundSeconds, loopInput: true });
-    } else if (soundSeconds && soundSeconds > 5) {
-        isAnimated = true;
-        stickerWebpBuffer = await writeExifImgLoop(visualBuffer, { packname, author, durationSeconds: soundSeconds });
     } else {
         isAnimated = isAnimated || checkIsAnimatedWebp(visualBuffer);
         stickerWebpBuffer = await addExif(visualBuffer, packname, author);
@@ -414,9 +390,10 @@ async function createSoundSticker(sock, m, { visualBuffer, visualKind, isAnimate
     }
     if (!isAnimated) isAnimated = checkIsAnimatedWebp(stickerWebpBuffer);
     if (isAnimated && stickerWebpBuffer.length > 900 * 1024) {
-        stickerWebpBuffer = await compressAnimatedWebp(stickerWebpBuffer, 900 * 1024, soundSeconds || 0);
+        stickerWebpBuffer = await compressAnimatedWebp(stickerWebpBuffer, 900 * 1024);
         stickerWebpBuffer = await addExif(stickerWebpBuffer, packname, author);
     }
+    if (!rawAudioBuffer || !rawAudioBuffer.length) throw new Error("Gagal mengambil data audio.");
     const opusAudioBuffer = await convertAudioToOpus(rawAudioBuffer, strictAudio);
     const [stickerMedia, audioMedia] = await Promise.all([
         prepareWAMessageMedia({ sticker: stickerWebpBuffer }, { upload: sock.waUploadToServer }),
@@ -449,7 +426,6 @@ async function createSoundSticker(sock, m, { visualBuffer, visualKind, isAnimate
     if (audioMsg) {
         audioMsg.mimetype = "audio/ogg; codecs=opus";
         audioMsg.fileLength = opusAudioBuffer.length;
-        if (soundSeconds) audioMsg.seconds = Math.max(1, Math.round(soundSeconds));
         delete audioMsg.ptt;
         audioMsg.contextInfo = {
             mediaDomainInfo: { mediaKeyDomain: "MEDIA_KEY_DOMAIN_E2EE", e2EeMediaKey: audioMsg.mediaKey }
@@ -556,7 +532,7 @@ module.exports = {
                 `*Cara lain:*\n` +
                 `• Reply / kirim video dengan *${prefix + command}* (suara dari video)\n` +
                 `• Reply stiker / foto / video dengan *${prefix + command} <URL Audio MP3>*\n` +
-                `• Batalin sesi: *${prefix + command} batal*\n\nSuara stiker ngikutin durasi video/audio, maksimal ${MAX_SOUND_SECONDS} detik.`
+                `• Batalin sesi: *${prefix + command} batal*`
             );
         }
         const targetMime = String(visualTarget?.msg?.mimetype || visualTarget?.mtype || "").toLowerCase();
