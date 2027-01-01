@@ -1223,19 +1223,49 @@ function assTime(sec) {
 function assEscape(text) {
   return String(text).replace(/[{}\\]/g, " ").replace(/\s+/g, " ").trim();
 }
-function wrapRows(text, maxChars) {
+function charUnits(ch) {
+  const code = ch.codePointAt(0) || 0;
+  if (code >= 0x300 && code <= 0x36f) return 0;
+  if ((code >= 0x1100 && code <= 0x115f) || (code >= 0x2e80 && code <= 0xa4cf) || (code >= 0xac00 && code <= 0xd7a3) || (code >= 0xf900 && code <= 0xfaff) || (code >= 0xfe30 && code <= 0xfe6f) || (code >= 0xff00 && code <= 0xff60) || (code >= 0x20000 && code <= 0x2fffd)) return 2;
+  return 1;
+}
+function textUnits(text) {
+  return [...String(text || "")].reduce((n, ch) => n + charUnits(ch), 0);
+}
+function wrapRows(text, maxUnits) {
   const words = assEscape(text).split(" ").filter(Boolean);
   const rows = [];
   let cur = "";
+  const pushWord = word => {
+    let rest = [...word];
+    while (rest.length) {
+      const room = maxUnits - textUnits(cur) - (cur ? 1 : 0);
+      if (room <= 0) {
+        rows.push(cur);
+        cur = "";
+        continue;
+      }
+      let take = 0;
+      let units = 0;
+      while (take < rest.length && units + charUnits(rest[take]) <= room) {
+        units += charUnits(rest[take]);
+        take++;
+      }
+      if (!take) take = 1;
+      const part = rest.slice(0, take).join("");
+      cur = cur ? cur + " " + part : part;
+      rest = rest.slice(take);
+      if (rest.length) {
+        rows.push(cur);
+        cur = "";
+      }
+    }
+  };
   for (const w of words) {
-    if (w.length > maxChars) {
-      if (cur) rows.push(cur);
-      for (let i = 0; i < w.length; i += maxChars) rows.push(w.slice(i, i + maxChars));
-      cur = "";
-    } else if ((cur + " " + w).trim().length > maxChars && cur) {
+    if (cur && textUnits(cur) + 1 + textUnits(w) > maxUnits && textUnits(w) <= maxUnits) {
       rows.push(cur);
       cur = w;
-    } else cur = (cur + " " + w).trim();
+    } else pushWord(w);
   }
   if (cur) rows.push(cur);
   return rows;
@@ -1243,22 +1273,22 @@ function wrapRows(text, maxChars) {
 function lyricBlock(text) {
   const sizes = [{
     fs: 46,
-    maxChars: 20
+    maxUnits: 21
   }, {
     fs: 42,
-    maxChars: 22
+    maxUnits: 23
   }, {
     fs: 38,
-    maxChars: 24
+    maxUnits: 25
   }, {
     fs: 34,
-    maxChars: 27
+    maxUnits: 28
   }, {
     fs: 30,
-    maxChars: 30
+    maxUnits: 32
   }];
   for (const opt of sizes) {
-    const rows = wrapRows(text, opt.maxChars);
+    const rows = wrapRows(text, opt.maxUnits);
     if (rows.length * opt.fs * 1.18 <= 188) {
       return {
         text: rows.join("\\N"),
@@ -1266,11 +1296,22 @@ function lyricBlock(text) {
       };
     }
   }
-  const rows = wrapRows(text, 30);
+  const rows = wrapRows(text, 34);
   return {
     text: rows.join("\\N"),
     fs: 28
   };
+}
+function assFontFor(text) {
+  const t = String(text || "");
+  if (/[\uac00-\ud7a3\u1100-\u11ff]/.test(t)) return "Noto Sans KR";
+  if (/[\u3040-\u30ff\u31f0-\u31ff]/.test(t)) return "Noto Sans JP";
+  if (/[\u0e00-\u0e7f]/.test(t)) return "Noto Sans Thai";
+  if (/[\u0600-\u06ff\u0750-\u077f]/.test(t)) return "Noto Sans Arabic";
+  if (/[\u0900-\u097f]/.test(t)) return "Noto Sans Devanagari";
+  if (/[\u0590-\u05ff]/.test(t)) return "Noto Sans Hebrew";
+  if (/[\u3400-\u9fff\uf900-\ufaff]/.test(t)) return "Noto Sans SC";
+  return "Noto Sans";
 }
 function buildAss(lines, duration, waveFrames = []) {
   const head = `[Script Info]
@@ -1281,9 +1322,9 @@ WrapStyle: 2
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Lirik,DejaVu Sans,46,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1
-Style: Titik,DejaVu Sans,26,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1
-Style: Wave,DejaVu Sans,10,&H14FFFFFF,&H14FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1
+Style: Lirik,Noto Sans,46,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1
+Style: Titik,Noto Sans,26,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1
+Style: Wave,Noto Sans,10,&H14FFFFFF,&H14FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -1309,7 +1350,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     if (end - l.t > 9) end = l.t + 7;
     {
       const b = lyricBlock(l.text);
-      events.push(`Dialogue: 0,${assTime(l.t)},${assTime(end)},Lirik,,0,0,0,,{\\move(88,480,88,448,0,520)\\fs${b.fs}\\fscx97\\fscy97\\t(0,520,\\fscx100\\fscy100)\\fad(380,280)}${b.text}`);
+      events.push(`Dialogue: 0,${assTime(l.t)},${assTime(end)},Lirik,,0,0,0,,{\\fn${assFontFor(l.text)}\\move(88,480,88,448,0,520)\\fs${b.fs}\\fscx97\\fscy97\\t(0,520,\\fscx100\\fscy100)\\fad(380,280)}${b.text}`);
     }
     const next = shown[i + 1];
     if (next && next.t - end > 2) ikonMusik(end, next.t);else if (!next && duration - end > 2) ikonMusik(end, duration);
@@ -1337,6 +1378,101 @@ function fitText(text, maxChars) {
 function fontFile(bold) {
   const cands = bold ? ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"] : ["/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"];
   return cands.find(p => fs.existsSync(p)) || null;
+}
+const FONT_FAMILY_DEFS = [
+  { family: "Noto Sans", alias: "LirikNoto", test: null },
+  { family: "Noto Sans SC", alias: "LirikNotoSC", test: /[\u3400-\u9fff\uf900-\ufaff]/ },
+  { family: "Noto Sans TC", alias: "LirikNotoTC", test: /[\u3400-\u9fff\uf900-\ufaff]/ },
+  { family: "Noto Sans JP", alias: "LirikNotoJP", test: /[\u3040-\u30ff\u31f0-\u31ff\u3400-\u9fff]/ },
+  { family: "Noto Sans KR", alias: "LirikNotoKR", test: /[\uac00-\ud7a3\u1100-\u11ff]/ },
+  { family: "Noto Sans Thai", alias: "LirikNotoThai", test: /[\u0e00-\u0e7f]/ },
+  { family: "Noto Sans Arabic", alias: "LirikNotoArabic", test: /[\u0600-\u06ff\u0750-\u077f]/ },
+  { family: "Noto Sans Devanagari", alias: "LirikNotoDevanagari", test: /[\u0900-\u097f]/ },
+  { family: "Noto Sans Hebrew", alias: "LirikNotoHebrew", test: /[\u0590-\u05ff]/ }
+];
+async function downloadFontSubset(family, weight, chars) {
+  const cacheDir = path.join(path.dirname(CACHE_DIR), "fonts");
+  const hash = crypto.createHash("sha1").update(`${family}|${weight}|${chars}`).digest("hex").slice(0, 24);
+  const cachePath = path.join(cacheDir, `${hash}.ttf`);
+  try {
+    const cached = await fs.promises.readFile(cachePath);
+    if (cached.length > 1000) return cached;
+  } catch {}
+  const cssUrl = "https://fonts.googleapis.com/css2?family=" + encodeURIComponent(family) + ":wght@" + weight + "&text=" + encodeURIComponent(chars);
+  const cssRes = await fetch(cssUrl, { headers: { "User-Agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(15000) });
+  if (!cssRes.ok) throw new Error("font css HTTP " + cssRes.status);
+  const css = await cssRes.text();
+  const match = css.match(/url\((https:[^)]+)\)/);
+  if (!match) throw new Error("font url tidak ketemu");
+  const fontRes = await fetch(match[1], { signal: AbortSignal.timeout(20000) });
+  if (!fontRes.ok) throw new Error("font HTTP " + fontRes.status);
+  const buf = Buffer.from(await fontRes.arrayBuffer());
+  const magic = buf.subarray(0, 4);
+  const okMagic = (magic[0] === 0 && magic[1] === 1 && magic[2] === 0 && magic[3] === 0) || magic.toString("latin1") === "OTTO" || magic.toString("latin1") === "true";
+  if (buf.length < 1000 || buf.length > 5 * 1024 * 1024 || !okMagic) throw new Error("font subset tidak valid");
+  try {
+    await fs.promises.mkdir(cacheDir, { recursive: true });
+    await fs.promises.writeFile(cachePath, buf);
+    const names = await fs.promises.readdir(cacheDir);
+    if (names.length > 200) {
+      const stats = await Promise.all(names.map(async name => ({ name, t: (await fs.promises.stat(path.join(cacheDir, name)).catch(() => ({ mtimeMs: 0 }))).mtimeMs })));
+      stats.sort((a, b) => a.t - b.t);
+      for (const old of stats.slice(0, names.length - 200)) await fs.promises.unlink(path.join(cacheDir, old.name)).catch(() => null);
+    }
+  } catch {}
+  return buf;
+}
+async function ensureUnicodeFonts(text, dir) {
+  const chars = [...new Set(String(text || "").replace(/\s/g, ""))].slice(0, 900).join("");
+  const fallback = { dir: null, stack: "LirikSans, sans-serif", stackRegular: "LirikSansRegular, LirikSans, sans-serif", keys: [] };
+  if (!chars) return fallback;
+  const defs = FONT_FAMILY_DEFS.filter(def => !def.test || def.test.test(chars));
+  const fontsDir = path.join(dir, "fonts");
+  await fs.promises.mkdir(fontsDir, { recursive: true });
+  const suffix = crypto.randomBytes(4).toString("hex");
+  const jobs = [];
+  for (const def of defs) {
+    for (const weight of [700, 400]) {
+      jobs.push((async () => {
+        const buf = await downloadFontSubset(def.family, weight, chars);
+        const file = path.join(fontsDir, `${def.alias}-${weight}.ttf`);
+        await fs.promises.writeFile(file, buf);
+        return { def, weight, file };
+      })().catch(() => null));
+    }
+  }
+  const done = (await Promise.all(jobs)).filter(Boolean);
+  if (!done.length) return fallback;
+  const lib = canvasLib();
+  const keys = [];
+  const boldAliases = [];
+  const regularAliases = [];
+  for (const item of done) {
+    const alias = item.def.alias + suffix + (item.weight === 400 ? "Regular" : "");
+    if (lib) {
+      try {
+        const key = lib.GlobalFonts.registerFromPath(item.file, alias);
+        if (key) keys.push(key);
+      } catch {}
+    }
+    if (item.weight === 700) boldAliases.push(alias);
+    else regularAliases.push(alias);
+  }
+  return {
+    dir: fontsDir,
+    stack: [...boldAliases, "LirikSans", "sans-serif"].join(", "),
+    stackRegular: [...regularAliases, ...boldAliases, "LirikSansRegular", "LirikSans", "sans-serif"].join(", "),
+    keys
+  };
+}
+function releaseUnicodeFonts(fonts) {
+  const lib = canvasLib();
+  if (!lib || !fonts?.keys?.length) return;
+  for (const key of fonts.keys) {
+    try {
+      lib.GlobalFonts.remove(key);
+    } catch {}
+  }
 }
 async function probeAudioDuration(buffer) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lirikvid-probe-"));
@@ -1571,7 +1707,7 @@ async function loadCoverImage(lib, cover) {
     return null;
   }
 }
-async function makeBackgroundPng(cover, title, artist) {
+async function makeBackgroundPng(cover, title, artist, fonts) {
   const lib = canvasLib();
   if (!lib) return null;
   const img = await loadCoverImage(lib, cover);
@@ -1583,21 +1719,24 @@ async function makeBackgroundPng(cover, title, artist) {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 720, 1280);
   if (img) {
-    const small = lib.createCanvas(72, 128);
-    const sctx = small.getContext("2d");
-    drawCoverCrop(sctx, img, 0, 0, 72, 128);
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(small, 0, 0, 720, 1280);
-    ctx.fillStyle = "rgba(0,0,0,0.38)";
+    drawCoverCrop(ctx, img, 0, 0, 720, 1280);
+    ctx.fillStyle = "rgba(0,0,0,0.42)";
+    ctx.fillRect(0, 0, 720, 1280);
+    const shade = ctx.createLinearGradient(0, 0, 0, 1280);
+    shade.addColorStop(0, "rgba(0,0,0,0.08)");
+    shade.addColorStop(0.55, "rgba(0,0,0,0.22)");
+    shade.addColorStop(1, "rgba(0,0,0,0.58)");
+    ctx.fillStyle = shade;
     ctx.fillRect(0, 0, 720, 1280);
   }
-  const vig = ctx.createRadialGradient(360, 640, 260, 360, 640, 820);
+  const vig = ctx.createRadialGradient(360, 640, 300, 360, 640, 860);
   vig.addColorStop(0, "rgba(0,0,0,0)");
-  vig.addColorStop(1, "rgba(0,0,0,0.55)");
+  vig.addColorStop(1, "rgba(0,0,0,0.38)");
   ctx.fillStyle = vig;
   ctx.fillRect(0, 0, 720, 1280);
   roundRectPath(ctx, 48, 400, 624, 480, 46);
-  ctx.fillStyle = "rgba(18,18,22,0.72)";
+  ctx.fillStyle = "rgba(18,18,22,0.58)";
   ctx.fill();
   ctx.strokeStyle = "rgba(255,255,255,0.10)";
   ctx.lineWidth = 2;
@@ -1617,10 +1756,10 @@ async function makeBackgroundPng(cover, title, artist) {
   }
   ctx.textBaseline = "top";
   ctx.fillStyle = "#ffffff";
-  ctx.font = "700 28px LirikSans, sans-serif";
+  ctx.font = `700 28px ${fonts?.stack || "LirikSans, sans-serif"}`;
   ctx.fillText(title, 272, 724);
   ctx.fillStyle = "rgba(255,255,255,0.82)";
-  ctx.font = "24px LirikSansRegular, LirikSans, sans-serif";
+  ctx.font = `24px ${fonts?.stackRegular || "LirikSansRegular, LirikSans, sans-serif"}`;
   ctx.fillText(artist, 272, 764);
   return canvas.toBuffer("image/png");
 }
@@ -1657,7 +1796,7 @@ async function makeVinylPng(cover) {
   ctx.fill();
   return canvas.toBuffer("image/png");
 }
-function makeLyricPng(text, dots) {
+function makeLyricPng(text, dots, fonts) {
   const lib = canvasLib();
   if (!lib) return null;
   const canvas = lib.createCanvas(720, 1280);
@@ -1665,13 +1804,13 @@ function makeLyricPng(text, dots) {
   ctx.textBaseline = "top";
   ctx.fillStyle = "#ffffff";
   if (dots) {
-    ctx.font = "700 26px LirikSans, sans-serif";
+    ctx.font = `700 26px ${fonts?.stack || "LirikSans, sans-serif"}`;
     ctx.fillText("●  ●  ●", 88, 448);
     return canvas.toBuffer("image/png");
   }
   const block = lyricBlock(text);
   const rows = block.text.split("\\N");
-  ctx.font = `700 ${block.fs}px LirikSans, sans-serif`;
+  ctx.font = `700 ${block.fs}px ${fonts?.stack || "LirikSans, sans-serif"}`;
   rows.forEach((row, i) => ctx.fillText(row, 88, 448 + i * block.fs * 1.18));
   return canvas.toBuffer("image/png");
 }
@@ -1707,6 +1846,7 @@ async function renderLirikVideo({
   if (!audio?.length) throw new Error("Audionya kosong.");
   if (!lines?.length) throw new Error("Liriknya kosong.");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lirikvid-"));
+  let fonts = null;
   try {
     const audioPath = path.join(dir, "audio.bin");
     const coverPath = path.join(dir, "cover.jpg");
@@ -1741,9 +1881,10 @@ async function renderLirikVideo({
     }
     const shortTitle = fitText(displayTitle, 20) || "Lagu";
     const shortArtist = fitText(artist || "-", 24);
+    fonts = await ensureUnicodeFonts([shortTitle, shortArtist, "●", ...displayLines.map(l => l.text)].join(" "), dir).catch(() => null);
     const bgPath = path.join(dir, "bg.png");
     const vinylPath = path.join(dir, "vinyl.png");
-    const bgPng = await makeBackgroundPng(cover, shortTitle, shortArtist).catch(() => null);
+    const bgPng = await makeBackgroundPng(cover, shortTitle, shortArtist, fonts).catch(() => null);
     if (bgPng) fs.writeFileSync(bgPath, bgPng);
     else await run("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", "color=c=0x181820:s=720x1280", "-frames:v", "1", bgPath], 30000);
     const vinylPng = await makeVinylPng(cover).catch(() => null);
@@ -1757,12 +1898,13 @@ async function renderLirikVideo({
     let lastLabel = "tmp0";
     if (useAss) {
       const assEsc = assPath.replace(/\\/g, "/").replace(/:/g, "\\:").replace(/'/g, "\\'");
-      filters.push(`[${lastLabel}]ass='${assEsc}'[outv]`);
+      const fontsPart = fonts?.dir ? `:fontsdir='${fonts.dir.replace(/\\/g, "/").replace(/:/g, "\\:").replace(/'/g, "\\'")}'` : "";
+      filters.push(`[${lastLabel}]ass='${assEsc}'${fontsPart}[outv]`);
     } else {
       const segments = lyricSegments(displayLines, duration);
       let made = 0;
       for (const seg of segments) {
-        const png = makeLyricPng(seg.text, seg.dots);
+        const png = makeLyricPng(seg.text, seg.dots, fonts);
         if (!png) break;
         const segPath = path.join(dir, `lirik-${made}.png`);
         fs.writeFileSync(segPath, png);
@@ -1785,6 +1927,7 @@ async function renderLirikVideo({
       duration
     };
   } finally {
+    releaseUnicodeFonts(fonts);
     fs.rmSync(dir, {
       recursive: true,
       force: true
