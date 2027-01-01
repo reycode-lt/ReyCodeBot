@@ -1213,6 +1213,125 @@ async function fetchLyrics(query, title, opts = {}) {
   }
   throw new Error("Liriknya nggak ketemu buat lagu itu. Coba judul + nama artisnya ya.");
 }
+const ID_WORDS = new Set(["aku", "kamu", "kau", "dia", "kita", "kami", "mereka", "dan", "yang", "tidak", "tak", "akan", "sudah", "belum", "masih", "lagi", "cinta", "sayang", "hati", "hidup", "pergi", "datang", "kembali", "selamanya", "untuk", "dengan", "tanpa", "di", "ke", "dari", "ini", "itu", "ada", "bisa", "ingin", "mau", "jangan", "semua", "karena", "saat", "ketika", "malam", "pagi", "rindu", "luka", "air", "mata", "dunia", "bersama", "sendiri", "terus", "hanya", "juga", "atau", "tapi", "namun", "bila", "jika", "agar", "sama", "seperti", "dalam", "atas", "bawah", "jauh", "dekat", "baru", "lama", "indah", "sedih", "bahagia"]);
+const EN_WORDS = new Set(["i", "you", "he", "she", "we", "they", "the", "and", "will", "would", "love", "heart", "forever", "never", "always", "tonight", "baby", "girl", "boy", "my", "your", "me", "am", "are", "is", "was", "were", "be", "been", "have", "has", "had", "do", "does", "did", "can", "could", "should", "all", "this", "that", "with", "without", "for", "from", "into", "over", "under", "again", "away", "back", "home", "life", "world", "time", "night", "day", "feel", "feeling", "know", "want", "need", "miss", "cry", "tears", "pain", "stay", "leave", "come", "go", "gone"]);
+function looksIndonesian(lines) {
+  const text = lines.map(l => l.text).join(" ");
+  const letters = [...text].filter(ch => /\p{L}/u.test(ch));
+  if (!letters.length) return true;
+  const foreign = letters.filter(ch => /[\u0400-\u04ff\u0590-\u05ff\u0600-\u06ff\u0900-\u097f\u0e00-\u0e7f\u3040-\u30ff\u3400-\u9fff\uac00-\ud7a3]/u.test(ch)).length;
+  if (foreign / letters.length > 0.08) return false;
+  const tokens = text.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").split(/[^a-z]+/).filter(Boolean);
+  let idHits = 0;
+  let enHits = 0;
+  for (const token of tokens) {
+    if (ID_WORDS.has(token)) idHits++;
+    if (EN_WORDS.has(token)) enHits++;
+  }
+  return idHits >= 4 && idHits >= enHits * 1.5;
+}
+async function googleTranslateId(text) {
+  const url = "https://translate.googleapis.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl=id&q=" + encodeURIComponent(text);
+  const res = await fetch(url, {
+    headers: { "User-Agent": UA },
+    signal: AbortSignal.timeout(20000)
+  });
+  if (!res.ok) throw new Error("translate HTTP " + res.status);
+  const data = await res.json();
+  if (Array.isArray(data) && Array.isArray(data[0]) && typeof data[0][0] === "string") {
+    return { text: data[0][0], lang: data[0][1] || "" };
+  }
+  if (Array.isArray(data) && Array.isArray(data[0])) {
+    return { text: data[0].map(part => Array.isArray(part) ? part[0] || "" : "").join(""), lang: data[2] || "" };
+  }
+  throw new Error("translate response tidak dikenal");
+}
+async function translateChunk(texts) {
+  const marked = texts.map((text, i) => `⟦${i + 1}⟧ ${text}`).join("\n");
+  const result = await googleTranslateId(marked);
+  if (result.lang === "id") return { texts, lang: result.lang };
+  const found = new Map();
+  const pattern = /⟦\s*(\d+)\s*⟧\s*([\s\S]*?)(?=⟦\s*\d+\s*⟧|$)/g;
+  for (const match of result.text.matchAll(pattern)) {
+    const index = Number(match[1]) - 1;
+    const value = match[2].replace(/\s+/g, " ").trim();
+    if (index >= 0 && index < texts.length && value) found.set(index, value);
+  }
+  if (found.size === texts.length) return { texts: texts.map((text, i) => found.get(i) || text), lang: result.lang };
+  const out = [];
+  for (const text of texts) {
+    try {
+      const single = await googleTranslateId(text);
+      out.push(single.lang === "id" ? text : single.text.replace(/\s+/g, " ").trim() || text);
+    } catch {
+      out.push(text);
+    }
+  }
+  return { texts: out, lang: result.lang };
+}
+async function translateLyrics(lines) {
+  if (!lines?.length || looksIndonesian(lines)) return { lines, translated: false, lang: "id" };
+  const unique = [...new Set(lines.map(l => String(l.text || "").trim()).filter(text => /\p{L}/u.test(text)))];
+  if (!unique.length) return { lines, translated: false, lang: "" };
+  const cacheDir = path.join(path.dirname(CACHE_DIR), "translations");
+  const cacheKey = crypto.createHash("sha1").update(unique.join("\n")).digest("hex").slice(0, 24);
+  const cachePath = path.join(cacheDir, cacheKey + ".json");
+  let map = null;
+  let lang = "";
+  try {
+    const cached = JSON.parse(await fs.promises.readFile(cachePath, "utf8"));
+    if (cached?.map && unique.every(text => typeof cached.map[text] === "string")) {
+      map = cached.map;
+      lang = cached.lang || "";
+    }
+  } catch {}
+  if (!map) {
+    map = {};
+    const chunks = [];
+    let chunk = [];
+    let chunkChars = 0;
+    for (const text of unique) {
+      if (chunk.length && (chunk.length >= 25 || chunkChars + text.length > 1200)) {
+        chunks.push(chunk);
+        chunk = [];
+        chunkChars = 0;
+      }
+      chunk.push(text);
+      chunkChars += text.length + 8;
+    }
+    if (chunk.length) chunks.push(chunk);
+    for (const part of chunks) {
+      try {
+        const result = await translateChunk(part);
+        lang = lang || result.lang;
+        part.forEach((text, i) => {
+          map[text] = result.texts[i] || text;
+        });
+      } catch (e) {
+        console.error("[LIRIKVID translate]", e?.message || e);
+        part.forEach(text => {
+          map[text] = text;
+        });
+      }
+    }
+    try {
+      await fs.promises.mkdir(cacheDir, { recursive: true });
+      await fs.promises.writeFile(cachePath, JSON.stringify({ lang, map }));
+      const names = await fs.promises.readdir(cacheDir);
+      if (names.length > 300) {
+        const stats = await Promise.all(names.map(async name => ({ name, t: (await fs.promises.stat(path.join(cacheDir, name)).catch(() => ({ mtimeMs: 0 }))).mtimeMs })));
+        stats.sort((a, b) => a.t - b.t);
+        for (const old of stats.slice(0, names.length - 300)) await fs.promises.unlink(path.join(cacheDir, old.name)).catch(() => null);
+      }
+    } catch {}
+  }
+  const translated = unique.some(text => map[text] && map[text] !== text);
+  return {
+    lines: lines.map(l => ({ ...l, text: map[String(l.text || "").trim()] || l.text })),
+    translated,
+    lang
+  };
+}
 function assTime(sec) {
   sec = Math.max(0, sec);
   const h = Math.floor(sec / 3600);
@@ -2060,6 +2179,11 @@ async function runLirikvid(ctx = {}) {
         console.error(`[LIRIKVID] hening awal ${silence.toFixed(2)} dtk, lirik digeser`);
       }
     }
+    const translatedLyrics = await translateLyrics(lirik.lines).catch(e => {
+      console.error("[LIRIKVID translate]", e?.message || e);
+      return { lines: lirik.lines, translated: false, lang: "" };
+    });
+    lirik.lines = translatedLyrics.lines;
     const {
       buffer
     } = await renderLirikVideo({
@@ -2074,7 +2198,7 @@ async function runLirikvid(ctx = {}) {
     await conn.sendMessage(chatId, {
       video: buffer,
       mimetype: "video/mp4",
-      caption: `🎵 *${info.title || lirik.trackName}* — ${info.author || info.channel || lirik.artistName}` + (preview ? "\n_(preview 30 detik, lagu full lagi nggak bisa diambil)_" : "") + (!lirik.synced ? "\n_(lirik tidak sinkron, ditampilkan bertahap)_" : "")
+      caption: `🎵 *${info.title || lirik.trackName}* — ${info.author || info.channel || lirik.artistName}` + (translatedLyrics.translated ? "\n_(lirik diterjemahkan ke Bahasa Indonesia)_" : "") + (preview ? "\n_(preview 30 detik, lagu full lagi nggak bisa diambil)_" : "") + (!lirik.synced ? "\n_(lirik tidak sinkron, ditampilkan bertahap)_" : "")
     }, {
       quoted: quoteTarget
     });
@@ -2113,11 +2237,11 @@ module.exports = {
   name: "Lirik Video",
   command: ["lirikvid"],
   category: "Downloader",
-  description: "Buat video lirik 720x1280 dari judul lagu, lirik LRCLIB sinkron atau bertahap, credit Revinza",
+  description: "Buat video lirik 720x1280 dari judul lagu, lirik diterjemahkan ke Bahasa Indonesia, credit Revinza",
   async run(sock, m, { text, prefix, command }) {
     const query = String(text || "").trim();
     if (!query) {
-      return m.reply(`🎵 *LIRIK VIDEO*\n\nContoh:\n• *${prefix + command} dear god avenged sevenfold*\n• *${prefix + command} <judul lagu> <nama artis>*\n\nBot cari lagunya, ambil lirik sinkron, lalu render video liriknya. Prosesnya bisa 3-7 menit ya, ditunggu.`);
+      return m.reply(`🎵 *LIRIK VIDEO*\n\nContoh:\n• *${prefix + command} dear god avenged sevenfold*\n• *${prefix + command} <judul lagu> <nama artis>*\n\nBot cari lagunya, ambil lirik sinkron, terjemahkan ke Bahasa Indonesia, lalu render video liriknya. Prosesnya bisa 3-7 menit ya, ditunggu.`);
     }
     const sender = m.sender || m.chat;
     const last = lastUse.get(sender) || 0;
@@ -2138,5 +2262,6 @@ module.exports = {
   _renderLirikVideo: renderLirikVideo,
   _fetchLyrics: fetchLyrics,
   _fetchPlay: fetchPlay,
-  _parseLrc: parseLrc
+  _parseLrc: parseLrc,
+  _translateLyrics: translateLyrics
 };
