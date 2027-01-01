@@ -966,11 +966,48 @@ const {
   execFile
 } = require("child_process");
 function ffmpegBin() {
+  if (process.env.LIRIKVID_FFMPEG_BIN) return process.env.LIRIKVID_FFMPEG_BIN;
   try {
     return require("ffmpeg-static") || "ffmpeg";
   } catch {
     return "ffmpeg";
   }
+}
+let ffmpegCapsCache = null;
+function ffmpegCaps() {
+  if (ffmpegCapsCache) return ffmpegCapsCache;
+  ffmpegCapsCache = (async () => {
+    const probe = args => new Promise(resolve => {
+      execFile(ffmpegBin(), args, { timeout: 30000, maxBuffer: 8 * 1024 * 1024 }, (e, stdout) => resolve(String(stdout || "")));
+    });
+    const [filtersText, encodersText] = await Promise.all([
+      probe(["-hide_banner", "-filters"]),
+      probe(["-hide_banner", "-encoders"])
+    ]);
+    const filters = new Set();
+    for (const line of filtersText.split(/\r?\n/)) {
+      const m = line.match(/^\s*[A-Z.]{2,3}\s+(\S+)\s/);
+      if (m) filters.add(m[1]);
+    }
+    const encoders = new Set();
+    for (const line of encodersText.split(/\r?\n/)) {
+      const m = line.match(/^\s*[A-Z.]{6}\s+(\S+)\s/);
+      if (m) encoders.add(m[1]);
+    }
+    if (process.env.LIRIKVID_FORCE_BASIC === "1") {
+      for (const f of ["geq", "drawtext", "vignette", "gblur", "drawbox", "eq", "ass", "subtitles", "rotate"]) filters.delete(f);
+    }
+    return { filters, encoders };
+  })();
+  return ffmpegCapsCache;
+}
+function friendlyError(e) {
+  const msg = String(e?.message || e || "");
+  if (/filter|ffmpeg|encoder|libx264|invalid argument|no such filter|error initializing|conversion failed/i.test(msg)) {
+    return "Render videonya lagi bermasalah di server. Coba lagi sebentar ya.";
+  }
+  if (msg.length > 180) return "Gagal membuat video lirik. Coba judul + nama artisnya ya.";
+  return msg || "Gagal membuat video lirik.";
 }
 function run(cmd, args, timeoutMs = 600000) {
   return new Promise((resolve, reject) => {
@@ -1301,11 +1338,6 @@ function fontFile(bold) {
   const cands = bold ? ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"] : ["/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"];
   return cands.find(p => fs.existsSync(p)) || null;
 }
-function drawText(text, x, y, size, bold, color = "white") {
-  const f = fontFile(bold);
-  const esc = String(text || "").replace(/\\/g, "\\\\").replace(/:/g, "\\:").replace(/'/g, "\\'").replace(/%/g, "\\%");
-  return `drawtext=${f ? `fontfile='${f}':` : ""}text='${esc}':x=${x}:y=${y}:fontsize=${size}:fontcolor=${color}`;
-}
 async function probeAudioDuration(buffer) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lirikvid-probe-"));
   try {
@@ -1493,6 +1525,175 @@ async function detectLeadingSilence(buffer) {
     });
   }
 }
+
+let canvasFontReady = false;
+function canvasLib() {
+  try {
+    const lib = require("@napi-rs/canvas");
+    if (!canvasFontReady) {
+      canvasFontReady = true;
+      const bold = fontFile(true);
+      const regular = fontFile(false);
+      try {
+        if (bold) lib.GlobalFonts.registerFromPath(bold, "LirikSans");
+      } catch {}
+      try {
+        if (regular) lib.GlobalFonts.registerFromPath(regular, "LirikSansRegular");
+      } catch {}
+    }
+    return lib;
+  } catch {
+    return null;
+  }
+}
+function roundRectPath(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function drawCoverCrop(ctx, img, x, y, w, h) {
+  const scale = Math.max(w / img.width, h / img.height);
+  const sw = w / scale;
+  const sh = h / scale;
+  const sx = (img.width - sw) / 2;
+  const sy = (img.height - sh) / 2;
+  ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+}
+async function loadCoverImage(lib, cover) {
+  if (!cover?.length) return null;
+  try {
+    return await lib.loadImage(cover);
+  } catch {
+    return null;
+  }
+}
+async function makeBackgroundPng(cover, title, artist) {
+  const lib = canvasLib();
+  if (!lib) return null;
+  const img = await loadCoverImage(lib, cover);
+  const canvas = lib.createCanvas(720, 1280);
+  const ctx = canvas.getContext("2d");
+  const grad = ctx.createLinearGradient(0, 0, 720, 1280);
+  grad.addColorStop(0, "#2b2135");
+  grad.addColorStop(1, "#101018");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 720, 1280);
+  if (img) {
+    const small = lib.createCanvas(72, 128);
+    const sctx = small.getContext("2d");
+    drawCoverCrop(sctx, img, 0, 0, 72, 128);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(small, 0, 0, 720, 1280);
+    ctx.fillStyle = "rgba(0,0,0,0.38)";
+    ctx.fillRect(0, 0, 720, 1280);
+  }
+  const vig = ctx.createRadialGradient(360, 640, 260, 360, 640, 820);
+  vig.addColorStop(0, "rgba(0,0,0,0)");
+  vig.addColorStop(1, "rgba(0,0,0,0.55)");
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, 720, 1280);
+  roundRectPath(ctx, 48, 400, 624, 480, 46);
+  ctx.fillStyle = "rgba(18,18,22,0.72)";
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,0.10)";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = "rgba(255,255,255,0.22)";
+  ctx.fillRect(88, 680, 544, 2);
+  if (img) {
+    ctx.save();
+    roundRectPath(ctx, 88, 712, 104, 104, 14);
+    ctx.clip();
+    drawCoverCrop(ctx, img, 88, 712, 104, 104);
+    ctx.restore();
+  } else {
+    roundRectPath(ctx, 88, 712, 104, 104, 14);
+    ctx.fillStyle = "#223344";
+    ctx.fill();
+  }
+  ctx.textBaseline = "top";
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "700 28px LirikSans, sans-serif";
+  ctx.fillText(title, 272, 724);
+  ctx.fillStyle = "rgba(255,255,255,0.82)";
+  ctx.font = "24px LirikSansRegular, LirikSans, sans-serif";
+  ctx.fillText(artist, 272, 764);
+  return canvas.toBuffer("image/png");
+}
+async function makeVinylPng(cover) {
+  const lib = canvasLib();
+  if (!lib) return null;
+  const img = await loadCoverImage(lib, cover);
+  const canvas = lib.createCanvas(256, 256);
+  const ctx = canvas.getContext("2d");
+  ctx.beginPath();
+  ctx.arc(128, 128, 124, 0, Math.PI * 2);
+  ctx.fillStyle = "#111114";
+  ctx.fill();
+  for (let r = 52; r < 120; r += 7) {
+    ctx.beginPath();
+    ctx.arc(128, 128, r, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(255,255,255,0.07)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(128, 128, 42, 0, Math.PI * 2);
+  ctx.clip();
+  if (img) drawCoverCrop(ctx, img, 86, 86, 84, 84);
+  else {
+    ctx.fillStyle = "#223344";
+    ctx.fillRect(86, 86, 84, 84);
+  }
+  ctx.restore();
+  ctx.beginPath();
+  ctx.arc(128, 128, 8, 0, Math.PI * 2);
+  ctx.fillStyle = "#0c0c0e";
+  ctx.fill();
+  return canvas.toBuffer("image/png");
+}
+function makeLyricPng(text, dots) {
+  const lib = canvasLib();
+  if (!lib) return null;
+  const canvas = lib.createCanvas(720, 1280);
+  const ctx = canvas.getContext("2d");
+  ctx.textBaseline = "top";
+  ctx.fillStyle = "#ffffff";
+  if (dots) {
+    ctx.font = "700 26px LirikSans, sans-serif";
+    ctx.fillText("●  ●  ●", 88, 448);
+    return canvas.toBuffer("image/png");
+  }
+  const block = lyricBlock(text);
+  const rows = block.text.split("\\N");
+  ctx.font = `700 ${block.fs}px LirikSans, sans-serif`;
+  rows.forEach((row, i) => ctx.fillText(row, 88, 448 + i * block.fs * 1.18));
+  return canvas.toBuffer("image/png");
+}
+function lyricSegments(displayLines, duration) {
+  const shown = displayLines.filter(l => l.t < duration);
+  const segments = [];
+  const addDots = (start, end) => {
+    if (end - start >= 0.8) segments.push({ start, end, text: "", dots: true });
+  };
+  if (!shown.length) addDots(0, duration);
+  else if (shown[0].t > 1.5) addDots(0, shown[0].t);
+  for (let i = 0; i < shown.length; i++) {
+    const l = shown[i];
+    let end = Math.min(l.end, duration);
+    if (end - l.t > 9) end = l.t + 7;
+    if (end > l.t) segments.push({ start: l.t, end, text: l.text, dots: false });
+    const next = shown[i + 1];
+    if (next && next.t - end > 2) addDots(end, next.t);
+    else if (!next && duration - end > 2) addDots(end, duration);
+  }
+  return segments.slice(0, 120);
+}
 async function renderLirikVideo({
   title,
   artist,
@@ -1529,7 +1730,9 @@ async function renderLirikVideo({
         end: start + (i + 1) * step
       }));
     }
-    const waveFrames = await analyzeWaveBars(audioPath, duration).catch(() => []);
+    const caps = await ffmpegCaps();
+    const useAss = caps.filters.has("ass");
+    const waveFrames = useAss ? await analyzeWaveBars(audioPath, duration).catch(() => []) : [];
     fs.writeFileSync(assPath, buildAss(displayLines, duration, waveFrames));
     let displayTitle = cleanTitle(title);
     const artistPrefix = String(artist || "").split(",")[0].trim();
@@ -1539,19 +1742,44 @@ async function renderLirikVideo({
     const shortTitle = fitText(displayTitle, 20) || "Lagu";
     const shortArtist = fitText(artist || "-", 24);
     const bgPath = path.join(dir, "bg.png");
-    const vinylPamPath = path.join(dir, "vinyl.pam");
     const vinylPath = path.join(dir, "vinyl.png");
-    const cardAlpha = "if(lte(pow(max(abs(X-312)-266,0),2)+pow(max(abs(Y-240)-194,0),2),2116)," + "if(gt(pow(max(abs(X-312)-266,0),2)+pow(max(abs(Y-240)-194,0),2),1936),150,118),0)";
-    const coverAlpha = "if(lte(pow(max(abs(X-52)-38,0),2)+pow(max(abs(Y-52)-38,0),2),196),255,0)";
-    const labelAlpha = "if(lte(pow(X-42,2)+pow(Y-42,2),1764),255,0)";
-    const bgFilter = ["[0:v]scale=180:320:force_original_aspect_ratio=increase,crop=180:320,gblur=sigma=22,scale=720:1280,eq=brightness=-0.06:saturation=1.45,drawbox=x=0:y=0:w=720:h=1280:color=black@0.22:t=fill,vignette=angle=PI/5[bg]", "color=c=black:s=624x480,format=rgba," + `geq=r='18':g='18':b='22':a='${cardAlpha}'[cardmask]`, "[bg][cardmask]overlay=x=48:y=400[cardbg]", `[cardbg]drawbox=x=88:y=680:w=544:h=2:color=white@0.22:t=fill,` + `${drawText(shortTitle, 272, 724, 28, true)},` + `${drawText(shortArtist, 272, 764, 24, false, "white@0.82")}[out]`].join(";");
-    await run("ffmpeg", ["-y", "-v", "error", "-i", coverPath, "-filter_complex", bgFilter, "-map", "[out]", "-frames:v", "1", bgPath], 60000);
-    makeVinylPam(vinylPamPath);
-    const vinylFilter = ["[1:v]scale=84:84:force_original_aspect_ratio=increase,crop=84:84,format=rgba," + `geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='${labelAlpha}'[label]`, "[0:v][label]overlay=x=86:y=86,format=rgba," + "geq=r='if(lte(hypot(X-128,Y-128),8),12,r(X,Y))'" + ":g='if(lte(hypot(X-128,Y-128),8),12,g(X,Y))'" + ":b='if(lte(hypot(X-128,Y-128),8),14,b(X,Y))'" + ":a='alpha(X,Y)'[out]"].join(";");
-    await run("ffmpeg", ["-y", "-v", "error", "-i", vinylPamPath, "-i", coverPath, "-filter_complex", vinylFilter, "-map", "[out]", "-frames:v", "1", vinylPath], 60000);
-    const assEsc = assPath.replace(/\\/g, "/").replace(/:/g, "\\:");
-    const finalFilter = ["[2:v]scale=104:104,format=rgba,rotate='2*PI*t/3.6':ow=104:oh=104:c=none[vinyl]", "[0:v][vinyl]overlay=x=150:y=712[tmp1]", "[3:v]scale=104:104:force_original_aspect_ratio=increase,crop=104:104,format=rgba," + `geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='${coverAlpha}'[cover]`, "[tmp1][cover]overlay=x=88:y=712[tmp2]", `[tmp2]ass='${assEsc}'[outv]`].join(";");
-    await run("ffmpeg", ["-y", "-v", "error", "-loop", "1", "-framerate", "24", "-i", bgPath, "-i", audioPath, "-loop", "1", "-framerate", "24", "-i", vinylPath, "-loop", "1", "-framerate", "24", "-i", coverPath, "-filter_complex", finalFilter, "-map", "[outv]", "-map", "1:a", "-t", String(duration), "-r", "24", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "25", "-g", "60", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", outPath]);
+    const bgPng = await makeBackgroundPng(cover, shortTitle, shortArtist).catch(() => null);
+    if (bgPng) fs.writeFileSync(bgPath, bgPng);
+    else await run("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", "color=c=0x181820:s=720x1280", "-frames:v", "1", bgPath], 30000);
+    const vinylPng = await makeVinylPng(cover).catch(() => null);
+    if (vinylPng) fs.writeFileSync(vinylPath, vinylPng);
+    else makeVinylPam(vinylPath);
+    const inputs = ["-loop", "1", "-framerate", "24", "-i", bgPath, "-i", audioPath, "-loop", "1", "-framerate", "24", "-i", vinylPath];
+    const filters = [];
+    const rotatePart = caps.filters.has("rotate") ? ",rotate='2*PI*t/3.6':ow=104:oh=104:c=none" : "";
+    filters.push(`[2:v]scale=104:104,format=rgba${rotatePart}[vinyl]`);
+    filters.push("[0:v][vinyl]overlay=x=150:y=712[tmp0]");
+    let lastLabel = "tmp0";
+    if (useAss) {
+      const assEsc = assPath.replace(/\\/g, "/").replace(/:/g, "\\:").replace(/'/g, "\\'");
+      filters.push(`[${lastLabel}]ass='${assEsc}'[outv]`);
+    } else {
+      const segments = lyricSegments(displayLines, duration);
+      let made = 0;
+      for (const seg of segments) {
+        const png = makeLyricPng(seg.text, seg.dots);
+        if (!png) break;
+        const segPath = path.join(dir, `lirik-${made}.png`);
+        fs.writeFileSync(segPath, png);
+        inputs.push("-loop", "1", "-framerate", "24", "-i", segPath);
+        const inputIndex = 3 + made;
+        const outLabel = made === segments.length - 1 ? "outv" : `tmp${made + 1}`;
+        filters.push(`[${lastLabel}][${inputIndex}:v]overlay=x=0:y=0:enable='between(t,${seg.start.toFixed(2)},${seg.end.toFixed(2)})'[${outLabel}]`);
+        lastLabel = outLabel;
+        made++;
+      }
+      if (!made) filters.push(`[${lastLabel}]null[outv]`);
+      else if (lastLabel !== "outv") filters.push(`[${lastLabel}]null[outv]`);
+    }
+    const videoCodec = caps.encoders.has("libx264") ? "libx264" : "mpeg4";
+    const audioCodec = caps.encoders.has("aac") ? "aac" : "libmp3lame";
+    const codecArgs = videoCodec === "libx264" ? ["-preset", "ultrafast", "-crf", "25"] : ["-q:v", "5"];
+    await run("ffmpeg", ["-y", "-v", "error", ...inputs, "-filter_complex", filters.join(";"), "-map", "[outv]", "-map", "1:a", "-t", String(duration), "-r", "24", "-c:v", videoCodec, ...codecArgs, "-g", "60", "-pix_fmt", "yuv420p", "-c:a", audioCodec, "-b:a", "160k", "-movflags", "+faststart", outPath]);
     return {
       buffer: fs.readFileSync(outPath),
       duration
@@ -1711,7 +1939,7 @@ async function runLirikvid(ctx = {}) {
   } catch (e) {
     console.error("[LIRIKVID]", e);
     await react("❌");
-    return replySafe(`❌ *LIRIKVID GAGAL*\n\n${e?.message || "Gagal membuat video lirik."}`);
+    return replySafe(`❌ *LIRIKVID GAGAL*\n\n${friendlyError(e)}`);
   }
 }
 const renderQueue = [];
@@ -1761,7 +1989,7 @@ module.exports = {
       await runQueued(() => runLirikvid({ conn: sock, m, text: query, prefix, command }));
     } catch (e) {
       await m.react("❌").catch(() => {});
-      return m.reply(`❌ *LIRIKVID GAGAL*\n\n${e?.message || "Gagal membuat video lirik."}`);
+      return m.reply(`❌ *LIRIKVID GAGAL*\n\n${friendlyError(e)}`);
     }
   },
   _renderLirikVideo: renderLirikVideo,
