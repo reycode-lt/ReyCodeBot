@@ -1018,99 +1018,163 @@ function parseLrc(lrc) {
 function cleanTitle(title) {
   return String(title || "").replace(/\[[^\]]*\]|\([^)]*(official|video|audio|lyrics?|mv|hd)[^)]*\)/gi, " ").replace(/\s+/g, " ").trim();
 }
+function stripFeat(text) {
+  return String(text || "").replace(/\b(feat\.?|ft\.?|featuring)\b.*$/i, " ").replace(/\s+/g, " ").trim();
+}
+function cleanLyricText(text) {
+  return stripFeat(String(text || "").replace(/\[[^\]]*\]|\([^)]*\)|\{[^}]*\}/g, " ").replace(/#\S+/g, " ").replace(/["“”]/g, " ")).replace(/\s+/g, " ").trim();
+}
+function titleParts(title) {
+  const clean = cleanLyricText(cleanTitle(title));
+  const parts = clean.split(/\s+[-–—|:]\s+/).map(x => cleanLyricText(x)).filter(x => x.length >= 3);
+  const sorted = [...parts].sort((a, b) => titleTokens(b).length - titleTokens(a).length);
+  return [...new Set([...sorted, clean].filter(Boolean))];
+}
+function tokenCoverage(wantedText, hayText) {
+  const wanted = [...new Set(queryTokens(wantedText))];
+  if (!wanted.length) return 0;
+  const hay = new Set(titleTokens(hayText));
+  return wanted.filter(t => hay.has(t)).length / wanted.length;
+}
+function lyricSearchUrls(query, title, artist) {
+  const parts = titleParts(title);
+  const clean = parts[0] || "";
+  const q = cleanLyricText(query);
+  const qTokens = q.split(" ").filter(Boolean);
+  const qShort = qTokens.length > 3 ? qTokens.slice(0, -1).join(" ") : "";
+  const urls = [];
+  const seen = new Set();
+  const add = url => {
+    if (url && !seen.has(url) && urls.length < 10) {
+      seen.add(url);
+      urls.push(url);
+    }
+  };
+  const byTrack = (track, art) => {
+    if (!track) return;
+    const u = new URL("https://lrclib.net/api/search");
+    u.searchParams.set("track_name", track);
+    if (art) u.searchParams.set("artist_name", art);
+    add(u.href);
+  };
+  const byQuery = text => {
+    if (text) add("https://lrclib.net/api/search?q=" + encodeURIComponent(text));
+  };
+  byTrack(clean, artist);
+  byTrack(clean, "");
+  if (artist && clean) byQuery(`${artist} ${clean}`);
+  byQuery(clean);
+  for (const part of parts.slice(1)) byTrack(part, "");
+  byQuery(q);
+  byQuery(qShort);
+  if (artist && q) byQuery(`${q} ${artist}`);
+  byTrack(q, artist);
+  byTrack(qShort, "");
+  return urls;
+}
+const lrclibCache = new Map();
+async function lrclibSearch(url) {
+  const hit = lrclibCache.get(url);
+  if (hit && Date.now() - hit.at < 600000) return hit.list;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const res = await fetch(url, {
+      headers: {
+        "User-Agent": "lirikvid"
+      },
+      signal: AbortSignal.timeout(15000)
+    }).catch(() => null);
+    if (res && res.ok) {
+      const list = await res.json().catch(() => []);
+      const arr = Array.isArray(list) ? list : [];
+      lrclibCache.set(url, { at: Date.now(), list: arr });
+      return arr;
+    }
+    if (res && res.status !== 429 && res.status < 500) return [];
+    if (attempt === 0) await sleep(1200);
+  }
+  return [];
+}
 async function fetchLyrics(query, title, opts = {}) {
   const artist = String(opts.artist || "").trim();
   const audioDuration = Number(opts.audioDuration) || 0;
   const clean = cleanTitle(title);
-  const tries = [...new Set([artist && clean ? `${artist} ${clean}` : "", clean, artist ? `${query} ${artist}` : "", query].filter(Boolean))];
   const byId = new Map();
-  for (const q of tries) {
-    const res = await fetch("https://lrclib.net/api/search?q=" + encodeURIComponent(q), {
-      headers: {
-        "User-Agent": "lirikvid"
-      }
-    }).catch(() => null);
-    if (!res || !res.ok) continue;
-    const list = await res.json().catch(() => []);
+  const scoreOf = x => {
+    const synced = Boolean(x.syncedLyrics);
+    const plain = Boolean(x.plainLyrics);
+    if (!synced && !plain) return null;
+    const titleCov = tokenCoverage(clean || query, x.trackName);
+    const trackCov = tokenCoverage(x.trackName, `${clean} ${query} ${artist}`);
+    const queryCov = tokenCoverage(query, `${x.trackName} ${x.artistName}`);
+    const artistCov = artist ? tokenCoverage(artist, x.artistName) : 0;
+    const trackWeight = Math.min(1, titleTokens(x.trackName).length / 4);
+    const rel = Math.max(titleCov * 0.95 + artistCov * 0.05, queryCov * 0.75, trackCov * trackWeight * 0.95, (titleCov + queryCov) / 2);
+    let score = rel * 100 + (synced ? 30 : 8) + artistCov * 10;
+    const candDur = Number(x.duration) || 0;
+    let durationDiff = null;
+    if (audioDuration > 40 && candDur >= 20) {
+      durationDiff = Math.abs(candDur - audioDuration);
+      score += durationDiff <= 3 ? 25 : durationDiff <= 8 ? 20 : durationDiff <= 15 ? 14 : durationDiff <= 30 ? 7 : durationDiff <= 60 ? 0 : durationDiff <= 120 ? -15 : -30;
+    } else if (audioDuration > 40) {
+      score -= 5;
+    }
+    const name = `${x.trackName || ""} ${x.albumName || ""}`.toLowerCase();
+    const wantedText = `${query} ${title}`.toLowerCase();
+    for (const junk of ["acoustic", "live", "remix", "cover", "karaoke", "instrumental"]) {
+      if (name.includes(junk) && !wantedText.includes(junk)) score -= 15;
+    }
+    return { x, score, rel, synced, durationDiff };
+  };
+  for (const url of lyricSearchUrls(query, title, artist)) {
+    const list = await lrclibSearch(url);
     for (const x of Array.isArray(list) ? list : []) {
       const key = x.id ?? `${x.trackName}|${x.artistName}|${x.duration}`;
       if (!byId.has(key)) byId.set(key, x);
     }
-    const cocok = [...byId.values()].some(x => x.syncedLyrics && audioDuration > 40 && Number(x.duration) >= 30 && Math.abs(Number(x.duration) - audioDuration) <= 8);
-    if (cocok) break;
+    const good = [...byId.values()].map(scoreOf).filter(Boolean).some(c => c.rel >= 0.8 && (c.durationDiff === null || c.durationDiff <= 15));
+    if (good) break;
   }
-  const wanted = `${query} ${clean} ${artist}`;
-  const q = String(query || "").toLowerCase();
-  let best = null;
-  for (const x of byId.values()) {
-    const synced = Boolean(x.syncedLyrics);
-    if (!synced) continue;
-    if (audioDuration > 40 && Number(x.duration) >= 30 && Math.abs(Number(x.duration) - audioDuration) > 8) continue;
-    const rel = relevance(wanted, {
-      title: x.trackName,
-      author: x.artistName
-    });
-    let score = rel * 100 + (synced ? 35 : 0);
-    const candDur = Number(x.duration) || 0;
-    let durationDiff = null;
-    if (audioDuration > 40) {
-      if (candDur >= 30) {
-        durationDiff = Math.abs(candDur - audioDuration);
-        score += durationDiff <= 3 ? 45 : durationDiff <= 8 ? 32 : durationDiff <= 15 ? 12 : durationDiff <= 30 ? -25 : -70 - Math.min(30, (durationDiff - 30) / 4);
-      } else {
-        score -= 10;
+  const ranked = [...byId.values()].map(scoreOf).filter(Boolean).sort((a, b) => b.score - a.score);
+  for (const best of ranked) {
+    if (best.rel < 0.34) continue;
+    const x = best.x;
+    if (best.synced) {
+      const lines = parseLrc(x.syncedLyrics);
+      if (lines.length >= 4) {
+        return {
+          lines,
+          trackName: x.trackName,
+          artistName: x.artistName,
+          synced: true,
+          duration: Number(x.duration) || 0,
+          durationDiff: best.durationDiff,
+          rel: best.rel,
+          score: best.score
+        };
       }
     }
-    const name = `${x.trackName || ""} ${x.albumName || ""}`.toLowerCase();
-    for (const junk of ["acoustic", "live", "remix", "cover", "karaoke", "instrumental"]) {
-      if (name.includes(junk) && !q.includes(junk) && !String(title || "").toLowerCase().includes(junk)) score -= 20;
-    }
-    if (!best || score > best.score) best = {
-      x,
-      score,
-      rel,
-      synced,
-      durationDiff
-    };
-  }
-  if (!best || best.rel < 0.5) {
-    throw new Error("Liriknya nggak ketemu. Coba judul + nama artisnya ya.");
-  }
-  const {
-    x
-  } = best;
-  if (best.synced) {
-    const lines = parseLrc(x.syncedLyrics);
-    if (lines.length >= 4) {
+    const raw = String(x.plainLyrics || "").split(/\r?\n/).map(t => t.trim()).filter(t => t && !/^\[[^\]]+\]$/.test(t)).slice(0, 100);
+    if (raw.length >= 4) {
+      const dur = audioDuration > 40 ? audioDuration : Number(x.duration) || raw.length * 4;
+      const step = Math.max(2, dur / raw.length);
+      const lines = raw.map((text, i) => ({
+        t: i * step,
+        end: (i + 1) * step,
+        text
+      }));
       return {
         lines,
         trackName: x.trackName,
         artistName: x.artistName,
-        synced: true,
+        synced: false,
         duration: Number(x.duration) || 0,
-        durationDiff: best.durationDiff
+        durationDiff: best.durationDiff,
+        rel: best.rel,
+        score: best.score
       };
     }
   }
-  const raw = String(x.plainLyrics || "").split(/\r?\n/).map(t => t.trim()).filter(Boolean).slice(0, 80);
-  if (raw.length >= 4) {
-    const dur = Number(x.duration) || raw.length * 4;
-    const step = Math.max(2, dur / raw.length);
-    const lines = raw.map((text, i) => ({
-      t: i * step,
-      end: (i + 1) * step,
-      text
-    }));
-    return {
-      lines,
-      trackName: x.trackName,
-      artistName: x.artistName,
-      synced: false,
-      duration: Number(x.duration) || 0,
-      durationDiff: best.durationDiff
-    };
-  }
-  throw new Error("Liriknya nggak ketemu. Coba judul + nama artisnya ya.");
+  throw new Error("Liriknya nggak ketemu buat lagu itu. Coba judul + nama artisnya ya.");
 }
 function assTime(sec) {
   sec = Math.max(0, sec);
@@ -1552,28 +1616,58 @@ async function runLirikvid(ctx = {}) {
   try {
     const candidates = await fetchPlayCandidates(query);
     let chosen = null;
-    for (let ci = 0; ci < candidates.length; ci++) {
-      const cand = candidates[ci];
+    const triedTitles = new Set();
+    const tryCandidate = async (cand, ci) => {
       const dur = await probeAudioDuration(cand.audio);
-      try {
-        const lir = await fetchLyrics(query, cand.info.title, {
-          artist: cand.info.author || cand.info.channel || "",
-          audioDuration: cand.preview ? cand.info.fullDuration || 0 : dur
-        });
-        const artistTokens = titleTokens(lir.artistName);
-        const hay = new Set(titleTokens(`${cand.info.title} ${cand.info.author || ""}`));
-        const artistMatch = artistTokens.length ? artistTokens.filter(x => hay.has(x)).length / artistTokens.length : 0;
-        const pairScore = artistMatch * 60 - (lir.durationDiff || 0) * 4 + (cand.score || 0) * 0.2 + (candidates.length - ci) * 2;
-        if (!chosen || pairScore > chosen.pairScore) chosen = {
-          ...cand,
-          lirik: lir,
-          pairScore
-        };
-      } catch (e) {
-        console.error("[LIRIKVID kandidat]", cand.info.title, e?.message || e);
+      const attempts = [
+        { title: cand.info.title, artist: cand.info.author || cand.info.channel || "" },
+        { title: query, artist: cand.info.author || cand.info.channel || "" },
+        { title: query, artist: "" }
+      ];
+      for (const attempt of attempts) {
+        const key = `${attempt.title}|${attempt.artist}|${Math.round(dur)}`;
+        if (triedTitles.has(key)) continue;
+        triedTitles.add(key);
+        try {
+          const lir = await fetchLyrics(query, attempt.title, {
+            artist: attempt.artist,
+            audioDuration: cand.preview ? cand.info.fullDuration || 0 : dur
+          });
+          const artistTokens = titleTokens(lir.artistName);
+          const hay = new Set(titleTokens(`${cand.info.title} ${cand.info.author || ""} ${query}`));
+          const artistMatch = artistTokens.length ? artistTokens.filter(x => hay.has(x)).length / artistTokens.length : 0;
+          const pairScore = (lir.rel || 0) * 80 + (lir.synced ? 20 : 0) + artistMatch * 30 - Math.min(lir.durationDiff || 0, 60) * 0.8 + (cand.score || 0) * 0.2 - ci * 2;
+          if (!chosen || pairScore > chosen.pairScore) chosen = {
+            ...cand,
+            lirik: lir,
+            pairScore
+          };
+          if (lir.synced && (lir.rel || 0) >= 0.8 && (lir.durationDiff === null || lir.durationDiff <= 15)) return;
+        } catch (e) {
+          console.error("[LIRIKVID kandidat]", cand.info.title, e?.message || e);
+        }
       }
+    };
+    for (let ci = 0; ci < candidates.length; ci++) await tryCandidate(candidates[ci], ci);
+    if (!chosen || !chosen.lirik.synced) {
+      const extra = [];
+      if (!candidates.some(c => c.info.source === "soundcloud")) {
+        try {
+          extra.push(...await fetchSoundCloudCandidates(query, 4));
+        } catch (e) {
+          console.error("[LIRIKVID fallback SoundCloud]", e?.message || e);
+        }
+      }
+      if (!chosen && !candidates.some(c => c.preview)) {
+        try {
+          extra.push(await fetchPreviewFallback(query));
+        } catch (e) {
+          console.error("[LIRIKVID fallback preview]", e?.message || e);
+        }
+      }
+      for (let ci = 0; ci < extra.length; ci++) await tryCandidate(extra[ci], candidates.length + ci);
     }
-    if (!chosen) throw new Error("Lirik sinkron yang cocok sama audionya nggak ketemu. Coba judul + nama artisnya ya.");
+    if (!chosen) throw new Error("Liriknya nggak ketemu buat lagu itu. Coba judul + nama artisnya ya.");
     let {
       info,
       audio,
@@ -1609,7 +1703,7 @@ async function runLirikvid(ctx = {}) {
     await conn.sendMessage(chatId, {
       video: buffer,
       mimetype: "video/mp4",
-      caption: `🎵 *${info.title || lirik.trackName}* — ${info.author || info.channel || lirik.artistName}` + (preview ? "\n_(preview 30 detik, lagu full lagi nggak bisa diambil)_" : "")
+      caption: `🎵 *${info.title || lirik.trackName}* — ${info.author || info.channel || lirik.artistName}` + (preview ? "\n_(preview 30 detik, lagu full lagi nggak bisa diambil)_" : "") + (!lirik.synced ? "\n_(lirik tidak sinkron, ditampilkan bertahap)_" : "")
     }, {
       quoted: quoteTarget
     });
@@ -1648,7 +1742,7 @@ module.exports = {
   name: "Lirik Video",
   command: ["lirikvid"],
   category: "Downloader",
-  description: "Buat video lirik 720x1280 dari judul lagu, lirik sinkron LRCLIB, credit Revinza",
+  description: "Buat video lirik 720x1280 dari judul lagu, lirik LRCLIB sinkron atau bertahap, credit Revinza",
   async run(sock, m, { text, prefix, command }) {
     const query = String(text || "").trim();
     if (!query) {
